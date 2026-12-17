@@ -6,8 +6,8 @@
 //
 // Writes into <run-dir>:
 //   A.md, B.md, ...        the plans, copied verbatim, in shuffled order
-//   packet-<seat>.md       every plan except that seat's own, each under its letter heading
-//   key.json               letter to seat mapping (the lead opens it only after scoring)
+//   packet.md              every plan in letter order, each under its letter heading; every judge reads this one file
+//   key.json               letter to seat mapping (the lead opens it only after the judges' reviews are checked and tallied)
 //
 // Plan text is never edited. If a plan names a model or provider in its first lines, or names its own
 // folder (cand-<n>) or .plan-council/, a warning goes to stderr with the letter and line number only,
@@ -126,13 +126,8 @@ function main() {
     write(`${letters[i]}.md`, plans.get(seat));
   }
 
-  for (const { seat } of seats) {
-    const parts = order
-      .map((other, i) => ({ other, letter: letters[i] }))
-      .filter(({ other }) => other !== seat)
-      .map(({ other, letter }) => `# Plan ${letter}\n\n${plans.get(other).trimEnd()}\n`);
-    write(`packet-${seat}.md`, `${parts.join("\n---\n\n")}`);
-  }
+  const parts = order.map((seat, i) => `# Plan ${letters[i]}\n\n${plans.get(seat).trimEnd()}\n`);
+  write("packet.md", parts.join("\n---\n\n"));
 
   const key = { seed: usedSeed, letters: Object.fromEntries(order.map((seat, i) => [letters[i], seat])) };
   write("key.json", `${JSON.stringify(key, null, 2)}\n`);
@@ -155,7 +150,9 @@ function main() {
     }
   }
 
-  process.stdout.write(`wrote ${written.join(", ")}\nDo not open key.json until the plans are scored.\n`);
+  process.stdout.write(
+    `wrote ${written.join(", ")}\nDo not open key.json until the judges' reviews are in, checked and tallied.\n`,
+  );
 }
 
 main();

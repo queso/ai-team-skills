@@ -1,6 +1,6 @@
 # Seats
 
-A seat is one model that writes a plan and, in a full council, judges the other plans. A seat maps onto the `target` of `delegate_task`.
+A seat is one model that writes a plan and, in a full council, judges all the plans as one member of the panel. A seat maps onto the `target` of `delegate_task`.
 
 ## Format
 
@@ -42,4 +42,4 @@ Use the first source that applies:
 
 ## Two seats and three
 
-The skill runs the same phases for any count of two or more. With two seats each judge reads one plan, and the lead is the only reader of both plans besides the authors. Each judge gives a soundness verdict on one plan, not a ranking, so there is no judge ranking to compare against. The synthesis note says so. With three, each judge reads two. When a missing seat returns, add it to the user file or name it in the ask. No other change is needed.
+The skill runs the same phases for any count of two or more. With two seats there are two judges, and each reads both plans. A 1 to 1 split in first-place rankings is likely, and the tie-break in Step 7 settles it: the higher total score, then fewer held objections, then the lead's choice between the two, with the note saying the panel did not settle it. With three seats there are three judges, each reading all three plans. When a missing seat returns, add it to the user file or name it in the ask. No other change is needed.

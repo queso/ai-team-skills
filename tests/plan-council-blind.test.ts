@@ -51,14 +51,15 @@ describe("blind.mjs", () => {
     ["fable", "astra", "neon"],
   ]) {
     describe(`${seats.length} seats`, () => {
-      it("writes one lettered plan per seat, one packet per seat, and a key", () => {
+      it("writes one lettered plan per seat, one shared packet, and a key", () => {
         const result = run([runDir, ...makePlans(seats), "--seed", "7"]);
         expect(result.status).toBe(0);
 
         const letters = seats.map((_, i) => String.fromCharCode(65 + i));
         for (const letter of letters) expect(existsSync(join(runDir, `${letter}.md`))).toBe(true);
         expect(existsSync(join(runDir, `${String.fromCharCode(65 + seats.length)}.md`))).toBe(false);
-        for (const seat of seats) expect(existsSync(join(runDir, `packet-${seat}.md`))).toBe(true);
+        expect(existsSync(join(runDir, "packet.md"))).toBe(true);
+        for (const seat of seats) expect(existsSync(join(runDir, `packet-${seat}.md`))).toBe(false);
         expect(Object.keys(readKey().letters).sort()).toEqual(letters);
         expect(Object.values(readKey().letters).sort()).toEqual([...seats].sort());
       });
@@ -70,29 +71,23 @@ describe("blind.mjs", () => {
         }
       });
 
-      it("each packet holds every other seat's plan under its letter and never the seat's own", () => {
+      it("packet.md holds every lettered plan exactly once, in letter order", () => {
         run([runDir, ...makePlans(seats), "--seed", "11"]);
         const { letters } = readKey();
-        for (const seat of seats) {
-          const packet = readFileSync(join(runDir, `packet-${seat}.md`), "utf-8");
-          for (const [letter, owner] of Object.entries(letters)) {
-            if (owner === seat) {
-              expect(packet).not.toContain(`${marker(owner)}`);
-              expect(packet).not.toContain(`# Plan ${letter}\n`);
-            } else {
-              expect(packet).toContain(`# Plan ${letter}\n\n# Plan\n\n${marker(owner)}`);
-            }
-          }
+        const packet = readFileSync(join(runDir, "packet.md"), "utf-8");
+        const headings = [...packet.matchAll(/^# Plan ([A-Z])$/gm)].map((m) => m[1]);
+        expect(headings).toEqual(Object.keys(letters).sort());
+        for (const [letter, owner] of Object.entries(letters)) {
+          expect(packet).toContain(`# Plan ${letter}\n\n# Plan\n\n${marker(owner)}`);
+          expect(packet.split(marker(owner)).length - 1).toBe(1);
         }
       });
 
-      it("packets and plan files never contain a seat name outside the plan text", () => {
+      it("packet.md and plan files never contain a seat name outside the plan text", () => {
         run([runDir, ...makePlans(seats), "--seed", "5"]);
-        for (const seat of seats) {
-          const packet = readFileSync(join(runDir, `packet-${seat}.md`), "utf-8");
-          const withoutMarkers = packet.replaceAll(/MARK-\d+/g, "");
-          for (const name of seats) expect(withoutMarkers).not.toContain(name);
-        }
+        const packet = readFileSync(join(runDir, "packet.md"), "utf-8");
+        const withoutMarkers = packet.replaceAll(/MARK-\d+/g, "");
+        for (const name of seats) expect(withoutMarkers).not.toContain(name);
       });
     });
   }

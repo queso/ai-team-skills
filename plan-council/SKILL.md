@@ -1,11 +1,11 @@
 ---
 name: plan-council
-description: Plans a change to an existing codebase by having several strong models from different providers each write a full plan, judge each other's plans with the authors hidden, and then picking a base plan and folding in the best parts of the others. Planning only, never edits the repo. Runs inside T3 Code. Use when the user says "plan council", "council this plan", "arena this plan", or asks for several models to plan an architecture change, a feature flow or a UX flow before any code is written.
+description: Plans a change to an existing codebase by having several strong models from different providers each write a full plan, then having the same models judge all the plans as a panel with the authors hidden. The panel picks the base plan, and the lead builds the final plan from it, folding in the best parts of the others. Planning only, never edits the repo. Runs inside T3 Code. Use when the user says "plan council", "council this plan", "arena this plan", or asks for several models to plan an architecture change, a feature flow or a UX flow before any code is written.
 ---
 
 # Plan Council
 
-Several models plan the same change independently. They then judge each other's plans without knowing who wrote what. You, the lead, pick one base plan and fold in the best parts of the others. The target repo is never edited.
+Several models plan the same change independently. They then judge all the plans as a panel, without knowing who wrote what. The panel picks the base plan. You, the lead, build the final plan from that base and fold in the best parts of the others. The target repo is never edited.
 
 **Requires T3 Code.** If `delegate_task` is not among your tools, tell the user this skill needs T3 Code and stop. Do not fall back to a single provider.
 
@@ -19,7 +19,7 @@ Read the user's ask and settle each setting below. Then print the result as one 
 | --- | --- | --- |
 | Kind | `architecture`, `feature-flow`, `ux-flow` | inferred from the ask |
 | Seats | the models that plan | see `references/seats.md` |
-| Judging | `full` (every seat judges the others), `quick` (no judge round, you score alone) | `full` |
+| Judging | `full` (every seat judges every plan and the panel picks the base), `quick` (no judge round, you score alone against the rubric and pick the base) | `full` |
 | Output | `plan`, `issues` (also one issue body per planned issue) | `plan` |
 | Scout | on, off | on; off when the user supplies a grounding file or says to skip it |
 | Live site | `read-only`, `off` | `read-only`; `off` when the user says not to touch the running site, or the repo has no deployed site |
@@ -39,7 +39,7 @@ Otherwise start cheap scouts in parallel with the harness's native subagent tool
 
 ## Step 3: Frame
 
-Write the task statement: what the change must achieve, its constraints, and the kind. Then write a rubric of 3 to 6 criteria that can each be graded from a plan. Hold the rubric in your own notes. Candidates and judges never see it. Write it to `rubric.md` only after all candidate plans are in.
+Write the task statement: what the change must achieve, its constraints, and the kind. Then write a rubric of 3 to 6 criteria that can each be graded from a plan, and write it to `rubric.md` now, before any plan exists. Candidates never see the rubric. Judges and you do.
 
 ## Step 4: Candidates
 
@@ -62,34 +62,46 @@ When a child replies `UNREADABLE: <path>`, start that seat again with the file's
 
 Do not open any candidate's plan file yourself before this step: you know which seat wrote each path. Do not list, count or measure the plan files before the script has run. Pass the paths straight to the script. In shared-checkout mode, run the script on the machine that holds the run directory.
 
-Run `node <skill-dir>/scripts/blind.mjs <run-dir> <seat>=<plan-path> ...` with one pair per seat that returned a plan, where `<skill-dir>` is the directory that holds this file. Seat names are short and filename-safe, such as the model id. The script writes `A.md`, `B.md` and so on in shuffled order, one `packet-<seat>.md` per seat holding the other seats' plans, and `key.json`. Add `--seed <n>` only to make a run repeatable.
+Run `node <skill-dir>/scripts/blind.mjs <run-dir> <seat>=<plan-path> ...` with one pair per seat that returned a plan, where `<skill-dir>` is the directory that holds this file. Seat names are short and filename-safe, such as the model id. The script writes `A.md`, `B.md` and so on in shuffled order, one `packet.md` holding every plan in letter order, and `key.json`. Add `--seed <n>` only to make a run repeatable.
 
-Do not open `key.json`. The script warns when a line near the top of a plan contains a model or provider name, or when any line of a plan names a candidate folder (`cand-<n>`) or `.plan-council/`. Read that one line in the lettered file. If it identifies the author, remove it from the lettered file and from every packet before anyone reads them. If the word is part of the plan's subject, leave it. Remove a line that names the plan's own folder. The candidate brief already forbids self-identification, and the script never edits plan text itself. A second round needs a new run directory.
+Do not open `key.json`. The script warns when a line near the top of a plan contains a model or provider name, or when any line of a plan names a candidate folder (`cand-<n>`) or `.plan-council/`. Read that one line in the lettered file. If it identifies the author, remove it from the lettered file and from `packet.md` before anyone reads it. If the word is part of the plan's subject, leave it. Remove a line that names the plan's own folder. The candidate brief already forbids self-identification, and the script never edits plan text itself. A second round needs a new run directory.
 
-## Step 6: Cross-judge
+## Step 6: Judge as a panel
 
 Skip when judging is `quick`. Say in the synthesis note that you scored alone.
 
-Start one judge per surviving seat in one message, on the same target as that seat's candidate, with `isolation: "worktree"`, `mode: "async"`, `role: "review"` and `references/judge-brief.md` filled in. In shared-checkout mode omit `isolation`, and each judge writes `<run-dir>/judge-<n>/review.md`, with n shuffled as for candidates. Each judge gets its own `packet-<seat>.md` and nothing else from the run.
+Start one judge per surviving seat in one message, with a new `delegate_task` call on that seat's provider, model and options, with `isolation: "worktree"`, `mode: "async"`, `role: "review"` and `references/judge-brief.md` filled in, including `{{RUBRIC}}` from `rubric.md`. A judge is always a fresh agent that starts with no history and only the judge brief. Never continue or message a candidate thread to have it judge: no `t3_thread_send` to a candidate. In shared-checkout mode omit `isolation`, and each judge writes `<run-dir>/judge-<n>/review.md`, with n shuffled as for candidates. Every judge reads the same `packet.md` (in shared-checkout mode `<run-dir>/packet.md`) and its own `judge-<n>` folder, and nothing else from the run.
 
-An objection counts only when it is shown against the current code: a `file:line` that contradicts the plan, or the output of a command run in the judge's own worktree. Check each objection yourself by opening the cited line or rerunning the command. Drop any objection without that evidence or that fails the check. Count the drops per judge. An objection raised against a plan that is not the base still gets checked, because it may apply to the base as well.
+A judge reads every plan, including the one its own model wrote. It does not know which one that is, and the blinding is what protects against self-preference.
+
+When a judge replies `UNREADABLE: <path>`, start that judge again with the packet's content pasted into its task. A judge that fails or writes no review drops out of the panel. Record it. With fewer than two reviews, stop and tell the user.
+
+An objection counts only when it is shown against the current code: a `file:line` that contradicts the plan, or the output of a command run in the judge's own worktree.
 
 ## Step 7: Pick and graft
 
-1. Read every lettered plan end to end. Do not skim a plan because a judge ranked it low.
-2. Score each plan against the rubric, criterion by criterion, with one sentence of evidence for each. Write the scores to `scores.md` before you open `key.json`.
-3. Compare your scores with the judges' verdicts and their held objections. With two seats each judge read one plan and there is no ranking to compare against. Say so in the synthesis note.
-4. Pick the base a maintainer can extend most easily. Prefer the cleaner boundary and the smaller surface when two are close.
-5. Fold in one or two parts from each other plan by hand, so the result reads as one design. Do not paste sections together.
-6. If the plans diverge so far that no base fits, the framing was wrong. Reframe, then rerun Steps 4 to 7 in a new run directory. Do not average. If they converge, say so and use the shared shape without grafts.
-7. Only now open `key.json` and name the authors. You may share a vendor with one seat. If your pick favours that seat, say so in the note.
+**Quick judging.** There is no panel. Read every lettered plan end to end. Score each plan against the rubric, criterion by criterion, with one sentence of evidence for each, and write the scores to `tally.md` before you open `key.json`. Pick the base a maintainer can extend most easily, preferring the cleaner boundary and the smaller surface when two are close. Fold in one or two parts from each other plan by hand, so the result reads as one design. Then go to the last two items below.
+
+**Full judging.** You pick nothing and score nothing on your own. Do not open any plan, lettered or not, until every judge's review is in. Then, in this order:
+
+1. Check every objection against the code, whichever plan it targets, because it may apply to the base as well. Open the cited line or rerun the command. Drop any objection without that evidence or that fails the check. Count the drops per judge.
+2. Write `tally.md`: each judge's ranking, each judge's score table, and the held objections per plan.
+3. The base is the plan the panel puts first: the one with the most first-place rankings. A tie goes to the plan with the higher total score across all judges. A tie there goes to the plan with fewer held objections against it. If that still ties, you choose between the tied plans only, and say in the note that the panel did not settle it.
+4. Do not override the panel's base. If a held objection shows the base cannot be built as written, say so in `synthesis.md` and to the user, name the plan that would come second, and stop for the user to decide. Do not switch to another plan on your own.
+5. Only now read the plans end to end and graft. The parts to fold in come from the judges' "worth taking" lists and the held objections, one or two parts per other plan, written in by hand so the result reads as one design. Do not paste sections together. A graft no judge named is allowed only to fix a held objection.
+
+**Both modes.**
+
+- If the plans diverge so far that no base fits, the framing was wrong. Reframe, then rerun Steps 4 to 7 in a new run directory. Do not average. If they converge, say so and use the shared shape without grafts.
+- Open `key.json` last and name the authors.
 
 ## Step 8: Output
 
 Write to the run directory and show in the reply:
 
 - `plan.md`: the final plan in the kind's template from `references/`.
-- `synthesis.md`: the base and why; each graft with its source seat; the objections that held; dropped objections per judge; what was rejected; seats that dropped out; where your pick differed from the judges; and whether judging was `quick`; faults in this run (dropped isolation, any break in your own blinding, any seat that went outside its allowed sources).
+- `tally.md`: the rankings, score tables and held objections (in quick judging, your own scores).
+- `synthesis.md`: the panel's rankings and how the base was decided, naming the rule in Step 7 item 3 that settled it; each graft with the judge that named it and its source seat; the objections that held; dropped objections per judge; what was rejected; seats that dropped out; whether judging was `quick` (then say you scored alone); faults in this run (dropped isolation, any break in your own blinding, any seat that went outside its allowed sources).
 - With output `issues`, also `issues/NN-<slug>.md`, one body per planned issue, each with its own done-when.
 
 Stop there. Do not implement the plan.
