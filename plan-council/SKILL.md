@@ -22,7 +22,7 @@ Read the user's ask and settle each setting below. Then print the result as one 
 | Judging | `full` (every seat judges the others), `quick` (no judge round, you score alone) | `full` |
 | Output | `plan`, `issues` (also one issue body per planned issue) | `plan` |
 | Scout | on, off | on; off when the user supplies a grounding file or says to skip it |
-| Run directory | where all files for this run go | a new directory outside the target repo |
+| Run directory | where all files for this run go | a new directory outside the target repo, `${TMPDIR:-/tmp}/plan-council/<slug>-<timestamp>` |
 
 - Infer the kind from the ask: how the system is divided or what data it holds is `architecture`; behaviour over steps, states and failures is `feature-flow`; what a person sees and does on screen is `ux-flow`. A kind the user names wins.
 - Resolve seats as `references/seats.md` describes. Call `orchestrator_capabilities` once, check every seat against it, and drop any seat that is missing or rejected. Report each dropped seat. Never substitute another model unless the user asks. With fewer than two seats left, stop and say why.
@@ -50,15 +50,17 @@ Start one candidate per seat in one message, each with `delegate_task`:
 - `title`: `plan-council candidate`
 - `task`: `references/candidate-brief.md` filled in
 
-A child has no parent history and no read-only mode, so the brief carries everything and says to change no file in the repo. The child writes its plan to `.plan-council/plan.md` in its own worktree and replies with that file's absolute path. A child's worktree holds the parent's last commit, not uncommitted edits. If the plan depends on uncommitted work, put that diff in `grounding.md` and tell the user.
+A child has no parent history and no read-only mode, so the brief carries everything and says to change no file in the repo. Paste the kind's template from `references/` into the brief. The child writes its plan to `.plan-council/plan.md` in its own worktree and replies with that file's absolute path. A child's worktree holds the parent's last commit, not uncommitted edits. If the plan depends on uncommitted work, put that diff in `grounding.md` and tell the user.
 
-When a child replies `UNREADABLE: <path>`, paste that file into its task and resend. A seat that fails or returns no plan drops out. Continue if two or more seats remain, and record the dropout.
+When a child replies `UNREADABLE: <path>`, start that seat again with the file's content pasted into its task. A seat that fails or returns no plan drops out. Continue if two or more seats remain, and record the dropout.
 
 ## Step 5: Blind the plans
 
+Do not open any candidate's plan file yourself before this step: you know which seat wrote each path.
+
 Run `node <skill-dir>/scripts/blind.mjs <run-dir> <seat>=<plan-path> ...` with one pair per seat that returned a plan, where `<skill-dir>` is the directory that holds this file. Seat names are short and filename-safe, such as the model id. The script writes `A.md`, `B.md` and so on in shuffled order, one `packet-<seat>.md` per seat holding the other seats' plans, and `key.json`. Add `--seed <n>` only to make a run repeatable.
 
-Do not open `key.json`. If the script warns that a plan names a model or provider near the top, edit that line out of the lettered file and of every packet before anyone reads them. The candidate brief already forbids self-identification, and the script never edits plan text itself. A second round needs a new run directory.
+Do not open `key.json`. The script warns when a line near the top of a plan contains a model or provider name. Read that one line in the lettered file. If it identifies the author, remove it from the lettered file and from every packet before anyone reads them. If the word is part of the plan's subject, leave it. The candidate brief already forbids self-identification, and the script never edits plan text itself. A second round needs a new run directory.
 
 ## Step 6: Cross-judge
 

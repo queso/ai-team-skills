@@ -10,7 +10,9 @@ You are reviewing plans for a change to the code in your current working directo
 
 {{TASK}}
 
-Kind of plan: {{KIND}}. Read `{{TEMPLATE_PATH}}` for what a finished plan contains. If you cannot read it, reply `UNREADABLE: {{TEMPLATE_PATH}}` and nothing else.
+Kind of plan: {{KIND}}. A finished plan of this kind contains:
+
+{{TEMPLATE}}
 
 ## Plans to review
 

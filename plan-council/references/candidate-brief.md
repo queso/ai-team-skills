@@ -14,7 +14,9 @@ Kind of plan: {{KIND}}
 
 ## What a finished plan contains
 
-Read `{{TEMPLATE_PATH}}` and follow its sections in order. If you cannot read it, reply `UNREADABLE: {{TEMPLATE_PATH}}` and nothing else.
+Follow these sections in order.
+
+{{TEMPLATE}}
 
 ## Starting facts
 
