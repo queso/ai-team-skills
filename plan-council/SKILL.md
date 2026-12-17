@@ -64,7 +64,7 @@ Do not open any candidate's plan file yourself before this step: you know which 
 
 Run `node <skill-dir>/scripts/blind.mjs <run-dir> <seat>=<plan-path> ...` with one pair per seat that returned a plan, where `<skill-dir>` is the directory that holds this file. Seat names are short and filename-safe, such as the model id. The script writes `A.md`, `B.md` and so on in shuffled order, one `packet-<seat>.md` per seat holding the other seats' plans, and `key.json`. Add `--seed <n>` only to make a run repeatable.
 
-Do not open `key.json`. The script warns when a line near the top of a plan contains a model or provider name, or names a candidate folder (`cand-<n>`) or `.plan-council/`. Read that one line in the lettered file. If it identifies the author, remove it from the lettered file and from every packet before anyone reads them. If the word is part of the plan's subject, leave it. Remove a line that names the plan's own folder. The candidate brief already forbids self-identification, and the script never edits plan text itself. A second round needs a new run directory.
+Do not open `key.json`. The script warns when a line near the top of a plan contains a model or provider name, or when any line of a plan names a candidate folder (`cand-<n>`) or `.plan-council/`. Read that one line in the lettered file. If it identifies the author, remove it from the lettered file and from every packet before anyone reads them. If the word is part of the plan's subject, leave it. Remove a line that names the plan's own folder. The candidate brief already forbids self-identification, and the script never edits plan text itself. A second round needs a new run directory.
 
 ## Step 6: Cross-judge
 

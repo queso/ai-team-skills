@@ -146,7 +146,8 @@ function main() {
         `warning: plan ${letterOf.get(seat)} names a model or provider on line ${hit + 1}; plan text was left unchanged\n`,
       );
     }
-    const pathHit = lines.findIndex((line) => OWN_PATH_TERMS.test(line));
+    // The whole plan is scanned for its own path: the first run named its folder on line 14.
+    const pathHit = text.split("\n").findIndex((line) => OWN_PATH_TERMS.test(line));
     if (pathHit !== -1) {
       process.stderr.write(
         `warning: plan ${letterOf.get(seat)} names its own folder or path on line ${pathHit + 1}; plan text was left unchanged\n`,
