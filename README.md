@@ -202,6 +202,38 @@ In Claude Code, run:
 /review-issues --label triage
 ```
 
+### plan-council
+
+Plans a change to an existing codebase with several strong models from different providers, then combines their plans. It runs inside T3 Code, because it starts each model through T3 Code's `delegate_task`. It plans only and never edits your repo. The skill:
+
+- **Scouts first**: cheap subagents map the starting point (files, callers, tests, related issues) into one grounding file of `file:line` facts. Skipped when you supply your own grounding file
+- **Frames a hidden rubric**: the lead writes 3 to 6 gradeable criteria that the planning models never see
+- **Runs one plan per seat**: each model writes a whole plan from a template for the kind (`architecture`, `feature-flow` or `ux-flow`), including how the work splits into issues and which alternatives it rejected
+- **Blinds the plans**: `scripts/blind.mjs` relabels the plans A, B, C in shuffled order and builds one packet per seat from the other seats' plans
+- **Cross-judges with evidence**: each seat reviews the plans it did not write. An objection counts only when shown against the code, as a `file:line` or the output of a command. The lead drops the rest and counts them
+- **Picks a base and grafts**: the lead scores every plan against the rubric, picks the base a maintainer can extend most easily, and folds in the best parts of the others. Plans that diverge wildly mean the framing was wrong, so it reframes and reruns instead of averaging
+- **Adapts to the ask**: the kind, the seats, `quick` judging (the lead scores alone), `issues` output and scouting are read from your request, with defaults for each. It runs with two seats or three. A seat that is not available is reported, never replaced with another model
+
+Default seats and the format of a personal seat file are in `plan-council/references/seats.md`.
+
+#### Install
+
+```bash
+npx skills add queso/ai-team-skills@plan-council -g -y
+```
+
+#### Usage
+
+In T3 Code, say:
+
+```
+plan council: add retry handling to the upload flow
+quick council on the new settings screen, ux flow
+council this plan with fable and astra, and write the issues
+```
+
+The plan and a synthesis note are written to a run directory outside your repo and shown in the reply. Issues are filed on GitHub only if you ask for that.
+
 ### write-prd
 
 Creates a new Product Requirements Document with auto-numbered filenames. The skill:

@@ -8,6 +8,7 @@ A collection of Claude Code skills installed via the [Skills CLI](https://skills
 
 - **code-review**: `code-review/SKILL.md` - Automated review of unmerged code on the current branch
 - **write-prd**: `write-prd/SKILL.md` - Creates numbered PRDs with business context and success criteria
+- **plan-council**: `plan-council/SKILL.md` - Cross-provider planning council for changes to existing code (T3 Code only)
 - **start-new-app**: `start-new-app/SKILL.md` - Scaffolds a new app from the context-kit template
 
 ## Skill Structure
