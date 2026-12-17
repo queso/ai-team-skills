@@ -20,7 +20,7 @@ Read the user's ask and settle each setting below. Then print the result as one 
 | Kind | `architecture`, `feature-flow`, `ux-flow` | inferred from the ask |
 | Seats | the models that plan | see `references/seats.md` |
 | Judging | `full` (every seat judges every plan and the panel picks the base), `quick` (no judge round, you score alone against the rubric and pick the base) | `full` |
-| Output | `plan`, `issues` (also one issue body per planned issue) | `plan` |
+| Output | `plan`, `issues` (also one issue body per planned issue), `goal` (also one goal issue body for goal-flow) | `plan` |
 | Scout | on, off | on; off when the user supplies a grounding file or says to skip it |
 | Live site | `read-only`, `off` | `read-only`; `off` when the user says not to touch the running site, or the repo has no deployed site |
 | Run directory | where all files for this run go | a new directory outside the target repo, `${TMPDIR:-/tmp}/plan-council/<slug>-<timestamp>` |
@@ -28,6 +28,7 @@ Read the user's ask and settle each setting below. Then print the result as one 
 - Infer the kind from the ask: how the system is divided or what data it holds is `architecture`; behaviour over steps, states and failures is `feature-flow`; what a person sees and does on screen is `ux-flow`. A kind the user names wins.
 - Resolve seats as `references/seats.md` describes. Call `orchestrator_capabilities` once, check every seat against it, and drop any seat that is missing or rejected. Report each dropped seat. Never substitute another model unless the user asks. With fewer than two seats left, stop and say why.
 - "Quick council" means `quick`. File issues on GitHub only when the user asks for that in so many words.
+- Output is `goal` when the user asks for a goal, a goal issue, or a plan that goal-flow can run. It replaces `issues`: goal-flow files its own child issues.
 - Create the run directory. Never write inside the target repo.
 - If the target repo is on a linked machine, you pass `target.environmentId` and `target.projectId` and the run uses shared-checkout mode (Step 4). Create the run directory on that machine. The repo must be its own T3 project on that machine. If it is only a folder inside a larger project, create the project with `t3_project_create` and the same `environmentId`. If the checkout is clean and behind its upstream, fast-forward it, and report that to the user.
 
@@ -103,6 +104,7 @@ Write to the run directory and show in the reply:
 - `tally.md`: the rankings, score tables and held objections (in quick judging, your own scores).
 - `synthesis.md`: the panel's rankings and how the base was decided, naming the rule in Step 7 item 3 that settled it; each graft with the judge that named it and its source seat; the objections that held; dropped objections per judge; what was rejected; seats that dropped out; whether judging was `quick` (then say you scored alone); faults in this run (dropped isolation, any break in your own blinding, any seat that went outside its allowed sources).
 - With output `issues`, also `issues/NN-<slug>.md`, one body per planned issue, each with its own done-when.
+- With output `goal`, also `goal.md`, written as `references/goal-issue.md` describes: one issue body with `Goal`, `Done when` and `Rules`, holding everything the goal's orchestrator must follow. Decide every open question from the plan and list it there. Give the issue title in the reply. File the issue only when the user asks for that in so many words, and never add the `goal` label yourself: the label starts the run, and that is the user's to do.
 
 Stop there. Do not implement the plan.
 

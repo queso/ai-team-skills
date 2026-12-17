@@ -212,7 +212,8 @@ Plans a change to an existing codebase with several strong models from different
 - **Blinds the plans**: `scripts/blind.mjs` relabels the plans A, B, C in shuffled order and builds one packet that holds every plan
 - **Judges as a panel with evidence**: one fresh judge per seat, on that seat's model, reviews every plan, ranks them and scores them against the rubric. An objection counts only when shown against the code, as a `file:line` or the output of a command. The lead drops the rest and counts them
 - **The panel picks the base, the lead grafts**: the plan with the most first-place rankings is the base, with fixed tie-breaks. The lead does not override it, and folds in the parts the judges named. Plans that diverge wildly mean the framing was wrong, so it reframes and reruns instead of averaging
-- **Adapts to the ask**: the kind, the seats, `quick` judging (the lead scores alone), `issues` output and scouting are read from your request, with defaults for each. It runs with two seats or three. A seat that is not available is reported, never replaced with another model
+- **Adapts to the ask**: the kind, the seats, `quick` judging (the lead scores alone), `issues` or `goal` output and scouting are read from your request, with defaults for each. It runs with two seats or three. A seat that is not available is reported, never replaced with another model
+- **Can hand off to goal-flow**: with `goal` output it also writes one issue body with `Goal`, `Done when` and `Rules` that goal-flow can run, with every open question decided and listed. You file it and add the `goal` label
 
 Default seats and the format of a personal seat file are in `plan-council/references/seats.md`.
 
