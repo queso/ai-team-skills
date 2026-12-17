@@ -178,6 +178,22 @@ describe("blind.mjs", () => {
     expect(readFileSync(join(runDir, `${letter}.md`), "utf-8")).toBe("Written by Claude\n\n# Plan\n\nbody\n");
   });
 
+  it("warns by letter when a plan names its own folder or the .plan-council directory near the top", () => {
+    for (const line of ["Plan file: /tmp/run/cand-3/plan.md", "Saved to .plan-council/plan.md"]) {
+      const dir = join(sandbox, `run-${line.length}`);
+      mkdirSync(dir);
+      writeFileSync(planPath("fable"), `${line}\n\n# Plan\n\nbody\n`);
+      writeFileSync(planPath("astra"), "# Plan\n\nbody\n");
+      const result = run([dir, `fable=${planPath("fable")}`, `astra=${planPath("astra")}`, "--seed", "4"]);
+      expect(result.status).toBe(0);
+      const letters = JSON.parse(readFileSync(join(dir, "key.json"), "utf-8")).letters;
+      const letter = Object.keys(letters).find((l) => letters[l] === "fable");
+      expect(result.stderr).toContain(`plan ${letter} names its own folder or path on line 1`);
+      expect(result.stderr).not.toContain("fable");
+      expect(readFileSync(join(dir, `${letter}.md`), "utf-8")).toBe(`${line}\n\n# Plan\n\nbody\n`);
+    }
+  });
+
   it("does not warn on a plan that names no model", () => {
     const result = run([runDir, ...makePlans(["fable", "astra"]), "--seed", "4"]);
     expect(result.stderr).toBe("");

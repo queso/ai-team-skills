@@ -42,4 +42,4 @@ Use the first source that applies:
 
 ## Two seats and three
 
-The skill runs the same phases for any count of two or more. With two seats each judge reads one plan, and the lead is the only reader of both plans besides the authors. With three, each judge reads two. When a missing seat returns, add it to the user file or name it in the ask. No other change is needed.
+The skill runs the same phases for any count of two or more. With two seats each judge reads one plan, and the lead is the only reader of both plans besides the authors. Each judge gives a soundness verdict on one plan, not a ranking, so there is no judge ranking to compare against. The synthesis note says so. With three, each judge reads two. When a missing seat returns, add it to the user file or name it in the ask. No other change is needed.

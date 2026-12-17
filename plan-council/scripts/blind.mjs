@@ -9,8 +9,9 @@
 //   packet-<seat>.md       every plan except that seat's own, each under its letter heading
 //   key.json               letter to seat mapping (the lead opens it only after scoring)
 //
-// Plan text is never edited. If a plan names a model or provider in its first lines, a warning goes to
-// stderr with the letter and line number only, so the warning does not reveal the author.
+// Plan text is never edited. If a plan names a model or provider in its first lines, or names its own
+// folder (cand-<n>) or .plan-council/, a warning goes to stderr with the letter and line number only,
+// so the warning does not reveal the author.
 
 import { randomInt } from "node:crypto";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -19,6 +20,7 @@ import { join } from "node:path";
 const SEAT_NAME = /^[A-Za-z0-9._-]+$/;
 const IDENTITY_TERMS =
   /\b(claude|fable|opus|sonnet|haiku|anthropic|gpt|astra|openai|codex|gemini|neon|google|antigravity)\b/i;
+const OWN_PATH_TERMS = /\bcand-\d+\b|\.plan-council\//i;
 const IDENTITY_SCAN_LINES = 10;
 
 function fail(message, code = 1) {
@@ -142,6 +144,12 @@ function main() {
     if (hit !== -1) {
       process.stderr.write(
         `warning: plan ${letterOf.get(seat)} names a model or provider on line ${hit + 1}; plan text was left unchanged\n`,
+      );
+    }
+    const pathHit = lines.findIndex((line) => OWN_PATH_TERMS.test(line));
+    if (pathHit !== -1) {
+      process.stderr.write(
+        `warning: plan ${letterOf.get(seat)} names its own folder or path on line ${pathHit + 1}; plan text was left unchanged\n`,
       );
     }
   }
