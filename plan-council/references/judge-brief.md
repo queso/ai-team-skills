@@ -2,6 +2,11 @@
 
 The lead fills in each `{{...}}` field and sends the result as the `task` of one `delegate_task` call per seat. The child sees nothing else, so keep every field complete. Do not add the rubric, the seat names, or the key.
 
+`{{LIVE_SITE_RULE}}`, from the Live site setting:
+
+- `read-only`: "You may load pages of the deployed site with GET requests only, with third-party requests blocked, to check a claim a plan makes about the running site. Submit no form and write nothing. Say in the review which evidence comes from this."
+- `off`: "Do not make requests to any deployed site."
+
 `{{WORKSPACE_RULES}}`, from the run mode:
 
 - Worktree: "Your working directory is your own worktree. Change no file in the repository. Do not commit, stage, check out another branch or install packages. Run only commands that read, and keep any scratch files inside `.plan-council/`. Write one file, `.plan-council/review.md`, inside your own worktree."
@@ -36,7 +41,7 @@ An objection without that is dropped. Style, naming, ordering and risks that nee
 
 - {{WORKSPACE_RULES}}
 - Use only the repository, its GitHub issues and pull requests, and the packet. Do not read agent memory, notes or other projects outside the repository.
-- Do not make requests to any deployed site.
+- {{LIVE_SITE_RULE}}
 - Do not name or hint at your model, vendor or provider.
 
 ## Format of the review file

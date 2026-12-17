@@ -22,7 +22,7 @@ Read the user's ask and settle each setting below. Then print the result as one 
 | Judging | `full` (every seat judges the others), `quick` (no judge round, you score alone) | `full` |
 | Output | `plan`, `issues` (also one issue body per planned issue) | `plan` |
 | Scout | on, off | on; off when the user supplies a grounding file or says to skip it |
-| Live site | `off`, `read-only` | `off`; `read-only` when the user says the seats may look at the running site |
+| Live site | `read-only`, `off` | `read-only`; `off` when the user says not to touch the running site, or the repo has no deployed site |
 | Run directory | where all files for this run go | a new directory outside the target repo, `${TMPDIR:-/tmp}/plan-council/<slug>-<timestamp>` |
 
 - Infer the kind from the ask: how the system is divided or what data it holds is `architecture`; behaviour over steps, states and failures is `feature-flow`; what a person sees and does on screen is `ux-flow`. A kind the user names wins.
@@ -52,7 +52,7 @@ Start one candidate per seat in one message, each with `delegate_task`:
 - `title`: `plan-council candidate`
 - `task`: `references/candidate-brief.md` filled in
 
-A child has no parent history and no read-only mode, so the brief carries everything and says to change no file in the repo. Paste the kind's template from `references/` into the brief. The child writes its plan to `.plan-council/plan.md` in its own worktree and replies with that file's absolute path. Fill `{{LIVE_SITE_RULE}}` from the Live site setting. A child's worktree holds the parent's last commit, not uncommitted edits. If the plan depends on uncommitted work, put that diff in `grounding.md` and tell the user.
+A child has no parent history and no read-only mode, so the brief carries everything and says to change no file in the repo. Paste the kind's template from `references/` into the brief. The child writes its plan to `.plan-council/plan.md` in its own worktree and replies with that file's absolute path. Fill `{{LIVE_SITE_RULE}}` from the Live site setting, in the candidate brief and in the judge brief. A child's worktree holds the parent's last commit, not uncommitted edits. If the plan depends on uncommitted work, put that diff in `grounding.md` and tell the user.
 
 **Shared-checkout mode.** `delegate_task` refuses `isolation: "worktree"` when the target is a linked machine. There, omit `isolation`. Every child works in the one checkout, so each writes only to its own folder in the run directory: `<run-dir>/cand-<n>/plan.md`. Assign n in shuffled order, so the number does not follow seat order. Use the shared-checkout wording in the brief. Separation between seats then rests on an instruction, not on separate checkouts. Say so in `synthesis.md`.
 
