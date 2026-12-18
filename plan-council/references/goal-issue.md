@@ -35,7 +35,7 @@ The orchestrator and its builders see the issue body and the repo. They never se
 - `### Decisions made by the council`: every open question from the plan, decided. For each: the question, the options, the choice and the reason. A goal runs without its owner, so leave no question open. When a choice is the owner's to overrule, say so in that item.
 - `### Rejected`: each rejected alternative in one line with its reason, so that it is not proposed again.
 - `### Order of work`: the plan's split into issues as a suggested order, one line per piece with what it depends on. The orchestrator files the child issues itself. Do not write issue bodies.
-- `### At merge time`: what the owner has to do or check before or after merging. A credential the work needs goes here: the rule says to build against a stub that reads the real value from configuration, and names the value. A `.github/workflows/` file goes here too, with its full contents, because a builder's token cannot push one.
+- `### At merge time`: what the owner has to do or check before or after merging. Nothing here blocks the build: a step only the owner can take (a credential, a setting in an admin screen, an install) is never a prerequisite. Open the section with a line telling the orchestrator to copy the list into the final pull request's description. A credential the work needs goes here: the rule says to build against a stub that reads the real value from configuration, and names the value. A `.github/workflows/` file goes here too, with its full contents, because a builder's token cannot push one.
 
 ## Before you finish
 
