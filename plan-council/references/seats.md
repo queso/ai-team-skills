@@ -40,18 +40,18 @@ Use the first source that applies:
 
 `scripts/blind.mjs` takes `seat=path` pairs. Use the model id as the seat name, with any character outside letters, digits, dot, underscore and hyphen replaced by `_`. Use the same name for the seat's judge.
 
-## Tie-break judge
+## Odd panel
 
-With an even number of seats the panel gets one extra judge so that first-place rankings cannot split evenly. It judges only. It writes no plan.
+The panel always has an odd number of judges. With an even number of seats, or an even number of reviews after a judge fails, one extra judge joins. It writes no plan. It is a full judge: its ranking, scores and objections count like every other judge's.
 
 Use the first that applies:
 
 1. `antigravity/gemini-4-neon thought_level=xhigh`, when `orchestrator_capabilities` offers it and it holds no seat in this run.
 2. `claudeAgent/claude-opus-5-5 effort=high`, when Gemini is unavailable or already holds a seat. This is allowed although another Claude model may hold a seat, because the user asked for it as a standing rule.
-3. Neither available: no tie-break judge. Report it.
+3. Neither available: the panel stays even. Report it.
 
-A model the user names in the ask as the tie-break judge wins over this list. Never use a model that already holds a seat. Say in `synthesis.md` which model broke ties and, when it shares a provider with a seat, say that too: a judge may lean toward a plan from its own family even with the authors hidden.
+A model the user names in the ask for this judge wins over this list. Never use a model that already holds a seat. Say in `synthesis.md` which model was added and, when it shares a provider with a seat, say that too: a judge may lean toward a plan from its own family even with the authors hidden.
 
 ## Two seats and three
 
-The skill runs the same phases for any count of two or more. With two seats there are three judges: one per seat and the tie-break judge. Each reads both plans, so first place cannot split evenly. With three seats there are three judges, each reading all three plans, and no tie-break judge. A 1 to 1 to 1 split is then settled by the tie-breaks in Step 7: the higher total score, then fewer held objections, then the lead's choice among the tied plans, with the note saying the panel did not settle it. When a missing seat returns, add it to the user file or name it in the ask. No other change is needed.
+The skill runs the same phases for any count of two or more. With two seats there are three judges: one per seat and the added judge. Each reads both plans, so first place cannot split evenly. With three seats there are three judges, each reading all three plans, and no added judge. A 1 to 1 to 1 split is then settled by the tie-breaks in Step 7: the higher total score, then fewer held objections, then the lead's choice among the tied plans, with the note saying the panel did not settle it. When a missing seat returns, add it to the user file or name it in the ask. No other change is needed.
