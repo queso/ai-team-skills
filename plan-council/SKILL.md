@@ -19,7 +19,7 @@ Read the user's ask and settle each setting below. Then print the result as one 
 | --- | --- | --- |
 | Kind | `architecture`, `feature-flow`, `ux-flow` | inferred from the ask |
 | Seats | the models that plan | see `references/seats.md` |
-| Judging | `full` (every seat judges every plan and the panel picks the base), `quick` (no judge round, you score alone against the rubric and pick the base) | `full` |
+| Judging | `full` (every seat judges every plan, plus one tie-break judge when the seat count is even, and the panel picks the base), `quick` (no judge round, you score alone against the rubric and pick the base) | `full` |
 | Output | `plan`, `issues` (also one issue body per planned issue), `goal` (also one goal issue body for goal-flow) | `plan` |
 | Scout | on, off | on; off when the user supplies a grounding file or says to skip it |
 | Live site | `read-only`, `off` | `read-only`; `off` when the user says not to touch the running site, or the repo has no deployed site |
@@ -72,6 +72,8 @@ Do not open `key.json`. The script warns when a line near the top of a plan cont
 Skip when judging is `quick`. Say in the synthesis note that you scored alone.
 
 Start one judge per surviving seat in one message, with a new `delegate_task` call on that seat's provider, model and options, with `isolation: "worktree"`, `mode: "async"`, `role: "review"` and `references/judge-brief.md` filled in, including `{{RUBRIC}}` from `rubric.md`. A judge is always a fresh agent that starts with no history and only the judge brief. Never continue or message a candidate thread to have it judge: no `t3_thread_send` to a candidate. In shared-checkout mode omit `isolation`, and each judge writes `<run-dir>/judge-<n>/review.md`, with n shuffled as for candidates. Every judge reads the same `packet.md` (in shared-checkout mode `<run-dir>/packet.md`) and its own `judge-<n>` folder, and nothing else from the run.
+
+**Tie-break judge.** A panel with an even number of judges can split evenly. When the number of surviving seats is even, add one more judge that wrote no plan, started in the same message with the same brief. Its model is resolved as `references/seats.md` describes under "Tie-break judge": Gemini when it is available and holds no seat, otherwise Claude Opus 5.5. It is a full panel member: its ranking, scores and objections count like any other judge's. If no tie-break model is available, run with the even panel, say so in `synthesis.md`, and let the tie-breaks in Step 7 settle a split.
 
 A judge reads every plan, including the one its own model wrote. It does not know which one that is, and the blinding is what protects against self-preference.
 
