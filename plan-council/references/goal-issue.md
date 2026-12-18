@@ -39,6 +39,8 @@ The orchestrator and its builders see the issue body and the repo. They never se
 
 ## Before you finish
 
+- Write `plan.md` first and write `goal.md` from it, not from memory of the plans or the reviews.
+- Walk `plan.md` from top to bottom: every issue, and every change described outside the issue list (events, measurement, copy, error handling). Each one is in `goal.md`, or is named in the reply as left out with the reason. The orchestrator never sees `plan.md`, so anything dropped without a word is never built.
 - Every held objection from `tally.md` is either fixed in the design or stated under Constraints.
 - Nothing in `goal.md` points to a file in the run directory.
 - Every Done when item can be checked on the goal branch without the owner.

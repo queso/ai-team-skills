@@ -104,7 +104,7 @@ Write to the run directory and show in the reply:
 - `tally.md`: the rankings, score tables and held objections (in quick judging, your own scores).
 - `synthesis.md`: the panel's rankings and how the base was decided, naming the rule in Step 7 item 3 that settled it; each graft with the judge that named it and its source seat; the objections that held; dropped objections per judge; what was rejected; seats that dropped out; whether judging was `quick` (then say you scored alone); faults in this run (dropped isolation, any break in your own blinding, any seat that went outside its allowed sources).
 - With output `issues`, also `issues/NN-<slug>.md`, one body per planned issue, each with its own done-when.
-- With output `goal`, also `goal.md`, written as `references/goal-issue.md` describes: one issue body with `Goal`, `Done when` and `Rules`, holding everything the goal's orchestrator must follow. Decide every open question from the plan and list it there. Give the issue title in the reply. File the issue only when the user asks for that in so many words, and never add the `goal` label yourself: the label starts the run, and that is the user's to do.
+- With output `goal`, also `goal.md`, written as `references/goal-issue.md` describes: one issue body with `Goal`, `Done when` and `Rules`, holding everything the goal's orchestrator must follow. Decide every open question from the plan and list it there. Check `goal.md` against `plan.md` item by item, and say in the reply what the goal leaves out and why. Give the issue title in the reply. File the issue only when the user asks for that in so many words, and never add the `goal` label yourself: the label starts the run, and that is the user's to do.
 
 Stop there. Do not implement the plan.
 
