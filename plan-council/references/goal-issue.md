@@ -21,7 +21,7 @@ The orchestrator and its builders see the issue body and the repo. They never se
 - Close every code fence. An unclosed fence stops the goal.
 - No title line: the issue title is separate. Write a title of at most 70 characters on the first line of your reply, not in the file.
 - Do not add `Plan`, `Children`, `Questions for the owner` or `Log` sections, or any HTML comment. Those are the flow's half and it writes them.
-- The whole body is sent to the orchestrator on every tick. Keep it under 150 lines. Cut background and history, never a decision.
+- The whole body is sent to the orchestrator on every tick. Keep it under 15,000 characters: GitHub caps an issue body at 65,536 characters and the flow's own half below yours can take 50,000. Cut background and history, never a decision.
 
 ## What goes in each section
 
@@ -32,10 +32,10 @@ The orchestrator and its builders see the issue body and the repo. They never se
 **Rules.** What the orchestrator and builders must not reopen or break. Rules outrank everything else the orchestrator is told. Use these subsections, leaving out any that would be empty:
 
 - `### Constraints`: what must not change, and limits on dependencies, languages and scope.
-- `### Frames needed`: when any piece changes how a screen is laid out. A table of frame file, the piece it is for, and the screen and states the frame has to show. Say that a layout piece is not released until its frame file exists on the goal branch, that builders do not draw frames, and that every other piece starts without waiting. Take the frame folder, format, sizes and every UI or design rule from what the repository documents, and point to those documents by path. Do not restate their rules and do not add sizes or rules of your own. If the repository documents no folder for frames, name one and say it is this goal's choice. If it documents no UI rules, add none.
+- `### Frames needed`: when any piece changes how a screen is laid out. A table of frame name, the piece it is for, and the screen and states the frame has to show. Say that a layout piece is not released until its frame is on the issue, that builders do not draw frames, and that every other piece starts without waiting. Do not name a file, folder or format for frames: how frames reach the issue is not the goal's to decide. Take every UI or design rule from what the repository documents, and point to those documents by path. Do not restate their rules and do not add sizes or rules of your own. If it documents no UI rules, add none.
 - `### Decisions made by the council`: every open question from the plan, decided. For each: the question, the options, the choice and the reason. A goal runs without its owner, so leave no question open. When a choice is the owner's to overrule, say so in that item.
 - `### Rejected`: each rejected alternative in one line with its reason, so that it is not proposed again.
-- `### Order of work`: the plan's split into issues as a suggested order, one line per piece with what it depends on. The orchestrator files the child issues itself. Do not write issue bodies. Mark each piece that needs a frame with the frame's file name.
+- `### Order of work`: the plan's split into issues as a suggested order, one line per piece with what it depends on. The orchestrator files the child issues itself. Do not write issue bodies. Mark each piece that needs a frame with the frame's name.
 - `### At merge time`: what the owner has to do or check before or after merging. Nothing here blocks the build: a step only the owner can take (a credential, a setting in an admin screen, an install) is never a prerequisite. Open the section with a line telling the orchestrator to copy the list into the final pull request's description. A credential the work needs goes here: the rule says to build against a stub that reads the real value from configuration, and names the value. A `.github/workflows/` file goes here too, with its full contents, because a builder's token cannot push one.
 
 ## Before you finish
