@@ -2,7 +2,7 @@
 
 A multi-stage pipeline that takes a content brief or trend signal and produces scheduled, on-brand, compliance-cleared social posts across multiple platforms — then measures the result. Designed for solo creators, in-house social teams, or agencies running 20-200 posts per week across X, LinkedIn, TikTok, Instagram, and Threads.
 
-This example mirrors the section structure in `references/design-template.md` so a reader can scaffold from it directly via `/workflow-builder:scaffold`.
+This example mirrors the section structure in `references/design-template.md` so a reader can scaffold from it directly via `/workflow-builder scaffold`.
 
 ---
 
@@ -169,7 +169,7 @@ When the brand updates its voice guide, you edit `brand-voice-guide` once. Every
 
 ## Hand-off summary
 
-Once a human runs `/workflow-builder:design` and produces this doc, `/workflow-builder:scaffold` would emit:
+Once a human runs `/workflow-builder design` and produces this doc, `/workflow-builder scaffold` would emit:
 - Claude Code target: `.claude-plugin/plugin.json` named `social-pipeline`
 - OpenCode target: `.opencode/agents/**`, `.opencode/commands/**`, `.opencode/skills/**`, and `.opencode/plugins/workflow-boundaries.ts` when hard boundaries are selected
 - `agents/trend-researcher.md`, `copywriter.md`, `voice-reviewer.md`, `hook-reviewer.md`, `compliance-reviewer.md`, `scheduler.md`, `publisher.md`, `analyst.md`

@@ -1,11 +1,6 @@
----
-description: Walk through workflow design decisions and produce a design doc.
-argument-hint: [workflow-name]
----
+# /workflow-builder design
 
-# /workflow-builder:design
-
-Interactive walkthrough that produces a design doc for a multi-agent workflow. The doc is the input to `/workflow-builder:scaffold` and the audit target for `/workflow-builder:review`.
+Interactive walkthrough that produces a design doc for a multi-agent workflow. The doc is the input to `/workflow-builder scaffold` and the audit target for `/workflow-builder review`.
 
 This command is **decision-driven and consultative** — at every step the assistant points at the relevant `references/*.md` so the user can read the depth before answering. The output is a markdown design doc the user reviews and edits before moving on.
 
@@ -152,7 +147,7 @@ Design doc written to <workflow-name>-design.md.
 Next steps:
   1. Review and edit the doc — anything ambiguous now will be ambiguous in the scaffolded plugin.
   2. When ready, run:
-       /workflow-builder:scaffold <workflow-name>-design.md
+       /workflow-builder scaffold <workflow-name>-design.md
 ```
 
 ## What this command does NOT do
@@ -160,4 +155,4 @@ Next steps:
 - **Does not write code.** It produces a design doc only.
 - **Does not install anything.** Scaffolding happens in the next command.
 - **Does not make decisions for you.** It asks, suggests defaults, points at references — the user decides.
-- **Does not validate against a target codebase.** It captures intent; `/workflow-builder:review` audits the built artifact later.
+- **Does not validate against a target codebase.** It captures intent; `/workflow-builder review` audits the built artifact later.

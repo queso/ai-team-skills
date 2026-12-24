@@ -1,9 +1,4 @@
----
-description: Audit a built Claude Code or OpenCode workflow against pattern fidelity, anti-patterns, and coverage.
-argument-hint: <plugin-root> [--against <design-doc>]
----
-
-# /workflow-builder:review
+# /workflow-builder review
 
 Audits a Claude Code plugin or OpenCode workflow skeleton built from a workflow design. Produces a scorecard plus a tiered findings list. Each finding links to the relevant `references/*.md` so fixes are guided.
 

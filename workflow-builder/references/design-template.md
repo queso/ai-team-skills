@@ -1,6 +1,6 @@
 # Workflow Design Template
 
-This is the OUTPUT TEMPLATE that `/workflow-builder:design` fills in. The walkthrough's eight decisions map 1:1 to the eight sections below. Placeholders in `<angle brackets>` are slots the design command populates from user answers.
+This is the OUTPUT TEMPLATE that `/workflow-builder design` fills in. The walkthrough's eight decisions map 1:1 to the eight sections below. Placeholders in `<angle brackets>` are slots the design command populates from user answers.
 
 ---
 
@@ -144,7 +144,7 @@ skills:
 This design doc is the input to scaffolding. To generate a Claude Code plugin skeleton, an OpenCode workflow skeleton, or both from it:
 
 ```
-/workflow-builder:scaffold <path-to-this-file>
+/workflow-builder scaffold <path-to-this-file>
 ```
 
 The scaffold command will emit:
@@ -155,6 +155,6 @@ The scaffold command will emit:
 To audit a built plugin against this design:
 
 ```
-/workflow-builder:review <path-to-plugin-root>
+/workflow-builder review <path-to-plugin-root>
 ```
 ```

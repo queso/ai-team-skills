@@ -1,11 +1,6 @@
----
-description: Emit a Claude Code or OpenCode workflow skeleton from a design doc.
-argument-hint: <design-doc-path> [output-dir]
----
+# /workflow-builder scaffold
 
-# /workflow-builder:scaffold
-
-Reads a design doc produced by `/workflow-builder:design` and emits a workflow skeleton for Claude Code, OpenCode, or both — manifest/config, agent files, command files, hook/plugin stubs, guardrail skill placeholders, README. Every emitted file has TODO markers pointing back to the relevant `references/*.md` so the user knows where to read while filling them in.
+Reads a design doc produced by `/workflow-builder design` and emits a workflow skeleton for Claude Code, OpenCode, or both — manifest/config, agent files, command files, hook/plugin stubs, guardrail skill placeholders, README. Every emitted file has TODO markers pointing back to the relevant `references/*.md` so the user knows where to read while filling them in.
 
 The result is **structurally complete and content-incomplete**. The user adds domain prompts, policy text, and any specific tooling.
 
@@ -24,7 +19,7 @@ Read the file. Validate that it has all 8 sections from `references/design-templ
 7. Enforcement
 8. Guardrail skills
 
-If any section is missing or empty, stop and tell the user which sections need filling first. Suggest re-running `/workflow-builder:design` or editing the doc manually.
+If any section is missing or empty, stop and tell the user which sections need filling first. Suggest re-running `/workflow-builder design` or editing the doc manually.
 
 ## Step 2: Confirm runtime target and output location
 
@@ -170,7 +165,7 @@ Print:
 Scaffold complete. Suggested next steps:
   1. Open each file with a TODO marker and fill it in. The TODO comments link to the references/ docs.
   2. When the agents and hooks are filled in, audit the result:
-       /workflow-builder:review <output-dir>
+       /workflow-builder review <output-dir>
 ```
 
 ## Re-running scaffold

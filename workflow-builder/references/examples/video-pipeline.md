@@ -2,7 +2,7 @@
 
 A multi-stage pipeline that takes raw footage and produces polished, delivery-ready edits with motion graphics, color, and mixed audio. Designed for small teams or single creators producing 5-50 videos per cycle (e.g. a weekly YouTube channel batch, a campaign of social cuts, an episodic show).
 
-This example mirrors the section structure in `references/design-template.md` so a reader can scaffold from it directly via `/workflow-builder:scaffold`.
+This example mirrors the section structure in `references/design-template.md` so a reader can scaffold from it directly via `/workflow-builder scaffold`.
 
 ---
 
@@ -177,7 +177,7 @@ These skills are the centerpiece of "reviewer quality is codified, not opinion."
 
 ## Hand-off summary
 
-Once a human runs `/workflow-builder:design` and produces this doc, `/workflow-builder:scaffold` would emit:
+Once a human runs `/workflow-builder design` and produces this doc, `/workflow-builder scaffold` would emit:
 - Claude Code target: `.claude-plugin/plugin.json` named `video-pipeline`
 - OpenCode target: `.opencode/agents/**`, `.opencode/commands/**`, `.opencode/skills/**`, and `.opencode/plugins/workflow-boundaries.ts` when hard boundaries are selected
 - `agents/ingest-agent.md`, `editor.md`, `motion-designer.md`, `colorist.md`, `audio-engineer.md`, `qc-agent.md`, `export-agent.md`, `motion-reviewer.md`, `audio-reviewer.md`, `qc-reviewer.md`

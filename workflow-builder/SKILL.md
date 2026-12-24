@@ -29,11 +29,13 @@ Domain is open. The skill makes no assumption that the workflow is about code. U
 
 A workflow is a pipeline of stages. Each stage has a specialist with a defined boundary — what it writes, what it reads, what it must not touch. Reviewers approach work from distinct angles so each catches what the others miss.
 
-## Three commands
+## Arguments
 
-- **`/workflow-builder:design`** — Interactive walkthrough that produces a design doc you can review and edit. See `commands/design.md`.
-- **`/workflow-builder:scaffold`** — Reads a design doc and emits a Claude Code plugin skeleton, an OpenCode project skeleton, or both, with TODO markers you fill in. See `commands/scaffold.md`.
-- **`/workflow-builder:review`** — Audits a built workflow plugin against the patterns and known anti-patterns. See `commands/review.md`.
+- **`/workflow-builder design`** — Interactive walkthrough that produces a design doc you can review and edit. See `references/commands/design.md`.
+- **`/workflow-builder scaffold`** — Reads a design doc and emits a Claude Code plugin skeleton, an OpenCode project skeleton, or both, with TODO markers you fill in. See `references/commands/scaffold.md`.
+- **`/workflow-builder review`** — Audits a built workflow plugin against the patterns and known anti-patterns. See `references/commands/review.md`.
+
+The first word of the argument picks the mode: read that file under `references/commands/` and follow it, with the rest of the argument as its input. With no argument, or a request in plain words, pick the mode that fits, and start with `design` when there is no design doc yet.
 
 ## Reference index
 
@@ -53,9 +55,9 @@ Depth lives in `references/`. The commands point at these as you walk through de
 
 **Tools**
 
-- `references/design-template.md` — The 8-section template `/design` fills in.
-- `references/scaffold-templates/` — Skeleton files emitted by `/scaffold` (`plugin.json.template`, `agent.md.template`, `command.md.template`, `hook.js.template`, `skill.md.template`).
-- `references/anti-patterns.md` — What not to do; what `/review` scans for.
+- `references/design-template.md` — The 8-section template `/workflow-builder design` fills in.
+- `references/scaffold-templates/` — Skeleton files emitted by `/workflow-builder scaffold` (`plugin.json.template`, `agent.md.template`, `command.md.template`, `hook.js.template`, `skill.md.template`).
+- `references/anti-patterns.md` — What not to do; what `/workflow-builder review` scans for.
 
 **Worked examples**
 

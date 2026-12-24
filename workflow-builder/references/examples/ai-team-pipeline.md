@@ -2,7 +2,7 @@
 
 This is the multi-agent workflow that the `workflow-builder` skill abstracts its patterns from, mapped explicitly into the same template the other examples use. If you want to read the working code that proves these patterns out, every section here cites the source files.
 
-Source repo: `/home/josh/Code/TheAITeam/the-ai-team-plugin/`. All citations below are paths relative to that repo root.
+Source repo: [the-ai-team-plugin](https://github.com/theaiteam-dev/the-ai-team-plugin). Citations below are paths relative to that repo root, as of September 2026; line numbers may have moved since.
 
 ---
 

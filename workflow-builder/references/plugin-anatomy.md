@@ -30,7 +30,7 @@ my-workflow-plugin/
 
 Every directory is optional except `.claude-plugin/plugin.json`. A plugin with only commands is valid. A plugin with only agents is valid. The runtime auto-discovers everything it finds.
 
-The reference implementation: `/home/josh/Code/TheAITeam/the-ai-team-plugin/` follows this layout. List its top-level directories to see a working plugin in production.
+The reference implementation: [the-ai-team-plugin](https://github.com/theaiteam-dev/the-ai-team-plugin) follows this layout. Look at its top-level directories to see a working plugin in production.
 
 ### OpenCode target
 
