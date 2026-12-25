@@ -1,74 +1,56 @@
 ---
 name: address-pr-feedback
-description: Runs an unattended review loop on a pull request. Fetches review comments, categorizes each as Will Fix / Won't Fix / New Issue, fixes what should be fixed using TDD, commits, pushes, replies to every thread, then rechecks every 5 minutes and repeats until 15 minutes pass with no new feedback.
+description: Address pull request feedback with TDD fixes, evidence, replies and thread resolution. Process existing feedback first, then use T3 Code PR events for pending checks or reviews. Supports one pass with --once or outside T3.
 ---
 
 # Address PR Feedback
 
-Fetch all review comments on a pull request, categorize them, fix what should be fixed using TDD, push, reply to every thread, and then keep watching the PR. Each pass handles only feedback that arrived since the previous pass. The loop ends once 15 minutes go by with nothing new to act on.
-
-This skill runs **without confirmation prompts**. It decides categories and reply wording itself and posts them. Once started, the only reasons it stops early are listed under "Exit conditions" in Step 7.
+Handle existing feedback **without confirmation prompts**. Categorize it, test and push fixes, then reply and resolve. In T3 Code, resume the same run on PR events while checks or reviews are outstanding. A wake never authorizes approval, merge, auto-merge or a change to review policy.
 
 ## Arguments
 
 - A PR number or URL. Optional. Falls back to the current branch's PR.
-- `--once`: run a single pass and stop. Skips Step 7.
+- `--once`: handle the current snapshot once, summarize and stop, even with zero items. Never start a watch.
 - `--create-issues`: open a GitHub issue for each New Issue item. Off by default because issue creation is visible to the whole repo and is not reversible by this skill.
 
 ## Step 1: Identify the Pull Request
 
-Determine which PR to work on using this priority order:
+Choose reads, writes and waiting independently from the tools available in this session. Prefer T3 for each supported operation. For missing operations use authenticated `gh` where permitted, following `references/gh-api-examples.md`.
 
-1. **`$ARGUMENTS` provided**: if the user passed a PR number or URL, use it directly.
-   - A number like `42` → `gh pr view 42`
-   - A URL like `https://github.com/owner/repo/pull/42` → extract the number and use it
-2. **Current branch has a PR**: run `gh pr view --json number,url,title,state` to detect a PR for the current branch.
-3. **Ask the user**: if neither works, ask for a PR number or URL. This is the one point where the skill waits on input.
+| Capability | T3 tool | If unavailable |
+|---|---|---|
+| Live PR and feedback | `pull_request_read` | `gh pr view` and paginated `gh api` |
+| Review decision | `pull_request_list` | `gh pr view` |
+| Replies and resolution | `pull_request_respond` | `gh api` |
+| Watch lifecycle | `list_thread_pull_requests`, `watch_pull_request`, `unwatch_pull_request` | Single pass |
 
-Validate that the PR is in an `OPEN` state. If it is merged or closed, inform the user and stop.
+**Hybrid example.** With only T3 link and watch tools, use `gh` for reads and writes and T3 for linking and waiting. Never wait via `gh`. Only `--once` or lack of watch support selects single-pass mode. In that mode summarize remaining work and give the manual rerun command `/address-pr-feedback <PR-URL> --once`. If essential reads or writes are unavailable, report the gap and hand back. Never switch tools to retry an uncertain write.
 
-Store these for later steps:
+On a fresh invocation, prefer the supplied URL (keep its host and repository), then a number in this repo, then the current branch's PR. Ask for a number or URL only if necessary. Use `pull_request_read` with `repository` and `number` (omit both for branch discovery) or the selected fallback. Verify the returned identity. When available, call `link_pull_request({url})` on takeover and immediately after each push.
 
-- PR number, URL, and head branch name
-- Repo owner and name: `gh repo view --json owner,name --jq '.owner.login + "/" + .name'`
-- PR author login: from `gh pr view --json author`
-- Operator login, the account this skill posts as: `gh api user --jq .login`
+On a **wake**, restore the Step 2e ledger from this thread first. Match the event to the active run's exact PR URL. Ignore unrelated events and late wakes for a finished run. Never start another run from a wake. For a matching wake, even one about an old SHA, refresh the live PR and Step 2. Check this thread's watch status before writing. If monitoring was stopped, hand back. If context is missing, reconstruct from this thread and the PR or hand back with the uncertainty. Never replay from an empty ledger.
 
-The operator is usually the PR author, but not always. Both logins are excluded when filtering feedback so the skill never treats its own replies as new review comments.
+Record the URL, repository, number, head branch and `headSha`, author and operator (posting account). Use the authenticated identity for the actual posting tool. GitHub CLI's `gh api user --jq .login` applies only to its own account. Check for closure and Step 7 exits before acting.
 
-Confirm the local checkout is on the PR's head branch and is clean. If it is on a different branch, check out the head branch. If there are uncommitted changes, stop and tell the user; the skill must not commit work it did not produce.
+Before editing, check out the correct head branch from a clean working tree and verify the live SHA. Fetch and fast-forward safely if behind. Stop on unrelated changes, divergence or an unverifiable target. On **any new head**, discard stale checks, review conclusions and planned actions, retain the ledger and reassess outstanding points against the new code. Never assume a push alone causes a wake.
 
-## Step 2: Fetch Review Comments
+## Step 2: Fetch Review Comments and Current Status
 
-Collect comments from three GitHub API sources. Consult `references/gh-api-examples.md` for the exact commands and response shapes.
+### 2a. Read a complete snapshot
 
-### 2a. Inline code review comments
+On initial read and every wake use the selected tools. With `pull_request_read`, request `include: ["checks", "threads", "comments"]` and `includeResolved: true`. Follow `conversation.nextCursor` with `cursor`. Check `truncated`, `moreComments` and `unresolvedThreadsTruncated`. A partial count cannot establish that threads are clear. Verify all pages belong to the same open PR and head.
 
-```bash
-gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate
-```
+### 2b. Reconcile feedback
 
-Capture: `id`, `node_id`, `body`, `path`, `line` (or `original_line`), `diff_hunk`, `user.login`, `user.type`, `created_at`, `in_reply_to_id`. The `node_id` is needed later to look up thread IDs for resolution.
+Collect inline threads (ID, resolution, outdated flag, file and line), conversation comments and submitted review summaries, including body-only `CHANGES_REQUESTED` reviews. Keep IDs, authors, bodies, timestamps and review states. Match the flat `conversation.comments` records to thread context without counting the same comment twice. Nested comments may lack IDs. Check outdated findings against live code. If history or identity remains ambiguous, stop and report the gap.
 
-### 2b. Conversation-level comments
+### 2c. Reconcile checks and reviews
 
-```bash
-gh api repos/{owner}/{repo}/issues/{number}/comments --paginate
-```
-
-Capture: `id`, `body`, `user.login`, `user.type`, `created_at`.
-
-### 2c. Review summaries
-
-```bash
-gh pr view {number} --json body,reviews,author
-```
-
-Extract actionable feedback from review bodies, especially those with `CHANGES_REQUESTED` state.
+Read `checkRuns` for this head, including `required`, `status` and `placeholder`, and check `checks.incomplete`. Distinguish pending required checks from optional checks, failures and missing data. For the current repo, match the exact URL in paginated `pull_request_list` for `reviewDecision` when needed. Compare it with submitted reviews, outstanding requests, active review bots and unresolved threads. Preserve the project's review requirements. A prior approval, passing checks or an empty conversation alone cannot establish that a new head has been reviewed.
 
 ### 2d. Filter out noise
 
-Skip comments that are:
+Honor a request to stop auto-replying before filtering. Skip comments that are:
 
 - **From the PR author or the operator**: self-comments and this skill's own replies
 - **CI/infrastructure bots**: `dependabot`, `codecov`, `netlify`, `vercel`, and similar bots that do not review code. **Keep** comments from code review bots like `coderabbitai`, `github-actions`, `pr-agent`, `codeclimate`, `sonarcloud`. Those are categorized like any other reviewer
@@ -79,21 +61,20 @@ Group reply chains together. If a comment has `in_reply_to_id`, attach it to the
 
 ### 2e. Keep a ledger
 
-Maintain an in-memory ledger for the whole run:
+Keep one compact ledger in the conversation across turns. Checkpoint it before yielding and after each write. Keep it out of the PR and source tree.
 
-- `seen_ids`: every comment and review ID fetched so far, regardless of whether it was actionable
-- `last_fetch_at`: the timestamp of the most recent fetch, in ISO 8601 UTC
-- `quiet_since`: the time the most recent batch of replies was posted, or the run start time if nothing has been posted yet
-- `passes`: how many passes have completed
+- PR URL, head SHA, flags, active/finished status, watch ownership, pending checks/reviews and any unfinished work
+- `seen_ids` keyed by source and ID, including ignored items and own replies. Track pending versus handled items, thread IDs resolved by this run, reply links, issue URLs and commit SHAs
+- `passes` completed, next item number and category totals
 - `decisions`: one entry per point the skill declined (Won't Fix), deferred (New Issue), proved, or changed its mind on. Each entry holds the item number, reviewer, `path:line` (or "conversation"), a one-line statement of the reviewer's claim in your own words, the category, the reason, any evidence (test name and commit, code comment location and commit, or manual check), the thread URL, and how many times the point has been raised
 
-On the first pass, every unresolved actionable comment is in scope. On later passes, only comments whose ID is not in `seen_ids` are in scope. See Step 7 for how that narrows the work.
+Process every existing actionable item before watching. Compare each full snapshot with the previous ledger, including replies in threads this run resolved. Resume unfinished steps only. Check the live thread, prior operator replies, issues and commits before repeating any side effect, including on manual reruns. If a write may have succeeded and cannot be verified, stop and report it. A duplicate delivery, own reply or status change never counts as a raise or a pass.
 
 On later passes, match each new comment against `decisions` before categorizing it. Match on substance: the same file or symbol and the same claim, whatever the wording, comment ID, or thread. Review bots such as Nitpick and CodeRabbit re-review after every push and often post a declined point again as a brand-new comment. A match is a re-raise and goes through the re-raise rules in Step 3, not fresh categorization. Increment the entry's raise count.
 
 Log the count: "Pass N: found **X** actionable review comments (Y inline, Z conversation-level)."
 
-If zero actionable comments on the first pass, say so and go straight to Step 7 with `quiet_since` set to the run start. The PR may still receive comments.
+If there are no actionable items, go straight to Step 7 without incrementing `passes`.
 
 ## Step 3: Categorize Each Comment
 
@@ -139,7 +120,7 @@ Record every Won't Fix and New Issue in `decisions`. New Issue is the deferred c
 
 ### Re-raised points
 
-A re-raise is a point already in `decisions` coming back, either as a reply in its thread or as a new comment that matches it (Step 2e). Re-raises never stop the loop. Handle them by raise count:
+A re-raise is a point already in `decisions` coming back, either as a reply in its thread or as a new comment that matches it (Step 2e). Re-raises never stop the run. Handle them by raise count:
 
 **Second raise: prove it.**
 
@@ -164,7 +145,7 @@ Number items continuously across passes so a reply can be traced back to a row i
 
 ## Step 4: Execute Fixes (TDD Style)
 
-Delegate all coding work to **SDET subagents**, specialized test-and-fix agents. See `references/sdet-agent.md` for the full agent prompt.
+Use **SDET subagents** where supported. If delegation is unavailable or disallowed, follow the same workflow yourself. See `references/sdet-agent.md` for the full agent prompt.
 
 Evidence items from the re-raise rules (a proving test or an explanatory code comment) go to the same agents as **evidence assignments**, grouped by file with the Will Fix items. Manual checks you run yourself.
 
@@ -194,7 +175,7 @@ Analyze the Will Fix items and group them by file independence:
 
 ### 4c. Spawn SDET subagents
 
-For each group, spawn a **general-purpose** subagent with `model: "sonnet"`. Launch all groups as **parallel Agent tool calls in a single message**.
+When delegating, use the host’s supported agents (general-purpose Sonnet in Claude Code). Run independent groups in parallel. Keep all PR writes and watch management with the parent.
 
 Each agent prompt must include:
 
@@ -210,7 +191,7 @@ Each agent reports which comments it addressed, files changed, tests added or mo
 
 ### 4e. Final test suite run
 
-After all agents complete, run the full test suite once more to catch cross-agent conflicts. If it fails, spawn one SDET agent to fix the conflicts. If the suite still fails after that, do not commit. Stop the loop and report the failure to the user (see Step 7).
+After all agents complete, run the full test suite once more to catch cross-agent conflicts. If it fails, spawn one SDET agent to fix the conflicts. If the suite still fails after that, do not commit. Stop the run and report the failure to the user (see Step 7).
 
 ## Step 5: Commit and Push
 
@@ -231,35 +212,19 @@ Address PR #<number> review feedback (pass <N>)
 Addresses review comments from <reviewer1>, <reviewer2>.
 ```
 
-Record the short SHA. Replies in Step 6 cite it.
+Record the commit for this pass. Cite the actual pushed SHA after any rebase.
 
 ### 5c. Push
 
-```bash
-git push
-```
-
-If the push fails because the remote has new commits, rebase and retry:
-
-```bash
-git pull --rebase && git push
-```
-
-If the rebase produces conflicts, abort the rebase, stop the loop, and report to the user. Do not auto-resolve.
+Verify the PR is still open and the target branch is correct before `git push`. If the remote advanced, fetch and rebase once. On conflict abort the rebase, stop and report. Otherwise reassess the changes on the new base and rerun tests before retrying. Never force push. Link the pushed PR immediately in T3, then verify the live head against the pushed commit and refresh Step 2. Carry newly arrived feedback forward to Step 7.
 
 ## Step 6: Reply and Resolve
 
-Every categorized comment gets a reply in the same pass. No draft review. Write the reply, post it, resolve the thread.
+Before writing, verify the open PR, expected head and current thread. Honor stop requests immediately. If the target changed, reconcile before acting. Reply to each categorized point in the same pass, without a draft review.
 
 ### 6a. New Issue handling
 
-If `--create-issues` was passed, create an issue for each New Issue item before replying so the reply can link it:
-
-```bash
-gh issue create --title "<suggested title>" --body "<context from review comment, link to PR>"
-```
-
-Otherwise, the reply explains the deferral and the final summary lists the suggested issue titles for the user.
+Only with `--create-issues`, create a GitHub issue for each New Issue point before replying. Reuse any recorded issue. Use `create_issue` when the tracker targets this GitHub repo, or the GitHub fallback in the reference. Otherwise explain the deferral and list suggested issue titles in the final summary.
 
 ### 6b. Reply wording
 
@@ -312,20 +277,15 @@ Do not thank the reviewer in every reply, and do not apologize. Do not restate t
 
 ### 6c. Post replies
 
-Post each reply using the endpoints in `references/gh-api-examples.md`:
-
-- **Inline review comments** (have a `path` and `line`): reply in the thread using the review comment replies endpoint
-- **Conversation-level comments**: post a new issue comment that quotes enough of the original to make the target clear
-
-Add every reply's ID to `seen_ids` as soon as it is posted.
+Use the reply tool selected in Step 1. With `pull_request_respond`, supply `repository`, `number`, `body` and the inline `reviewThreadId`. Its response exposes `replied`, with no guaranteed comment ID. With `gh api`, target the root review comment ID for inline replies. For conversation comments and review summaries post a PR comment without a thread ID and quote enough to identify the point. Record success immediately. Match the posted reply on readback and add its ID to `seen_ids`.
 
 ### 6d. Resolve threads
 
-Resolve every inline thread you replied to, in all three categories and for re-raises, using the GraphQL `resolveReviewThread` mutation. Get the thread ID from the root comment's `node_id` as shown in the reference. Batch the mutations when there are several.
+After replying, re-read the thread. If a new reviewer reply arrived, leave it open for Step 7. For each still-open inline thread fully answered in any category, including re-raises, call `pull_request_respond` with the same target and `reviewThreadId`, `resolved: true` and **no body**, or use the selected GitHub mutation. Verify resolution and record the thread ID. A failed resolution must never duplicate a successful reply.
 
 ### 6e. Update the ledger
 
-Set `quiet_since` to now. Increment `passes`. Print a pass summary:
+Increment `passes` once per completed feedback batch. Print a pass summary.
 
 **Pass N summary**
 
@@ -335,60 +295,54 @@ Set `quiet_since` to now. Increment `passes`. Print a pass summary:
 | 2 | "Factory pattern..." | reviewer2 | New Issue | Deferred, suggested issue | Replied, resolved |
 | 3 | "Use const..." | reviewer3 | Won't Fix | Cited CONTRIBUTING.md | Replied, resolved |
 
-Include the test result line: "All N tests passing (M new, K modified). Commit `abc1234` pushed to `<branch>`."
+Report actual tests and commits, if any.
 
-If `--once` was passed, stop here.
+## Step 7: Decide Whether to Watch or Hand Back
 
-## Step 7: Wait, Recheck, Repeat
+### 7a. Reconcile before deciding
 
-The loop gives reviewers and review bots time to respond to the push, then handles whatever arrived.
+Before registering a watch or handing back normally, make one final Step 2 read to catch arrivals during the work. Reuse the post-write verification if fresh. If the head moved, follow Step 1. Apply the first matching row below. Never spend a pass on an empty wake.
 
-### 7a. Wait
+| Condition | How to recognize it | Action |
+|---|---|---|
+| Exit | An exit condition below applies | Finish |
+| Single pass complete | `--once` or no watch support after handling the initial snapshot, even if empty | Finish |
+| Feedback | Safe, actionable items or unfinished replies, including arrivals during a pass | Process |
+| Blocked | Conflict, failed required check, unresolved blocker needing a human, or insufficient data to act safely | Finish |
+| Checks pending | Required checks are running or expected on this head | Wait |
+| Review pending | A requested or required review, active review bot or expected re-review after a push is outstanding | Wait |
+| Otherwise | No actionable work or concrete pending event | Finish |
 
-Sleep for 5 minutes using a single Bash call:
+**Process** means run Steps 3–6 only for outstanding items. If a check fails, inspect `ci_logs` where available and report the impact. Never turn a status event into a new task, automatic rerun or repeated PR comment. Report open threads and changes requested even when no further action is possible. Handback implies no readiness or merge decision.
 
-```bash
-sleep 300
-```
+**No required checks** means there is no required-pass event to wait for. A confirmed empty set differs from unknown requirements or incomplete checks. Optional check success, a bare push and thread resolution alone are not promised wakes. Report any uncertainty.
 
-Set the Bash tool timeout to at least 330 seconds so the call is not cut short. Do not poll more often than this. Do not busy-wait with shorter sleeps.
+After a push, allow for required checks and expected reviews that have yet to start. Base expectations on project policy, review requests or evidence of a reviewer running on each push. A push or old verdict alone is insufficient. With no required CI, for example, wait for an active CodeRabbit review that posts a review or comment. Once it lands, handle its feedback and finish if nothing else is pending.
 
-### 7b. Recheck
+### 7b. Wait for a T3 event
 
-Confirm the PR is still open. Then run Step 2 again. Use the `since` query parameter with `last_fetch_at` on both comment endpoints to keep the fetch small, and still drop anything already in `seen_ids`. Update `last_fetch_at`.
+Only **Wait** for a concrete event. T3 wakes on failed checks, passed required checks, new comments or reviews, conflicts and normally merge or close. It only delivers **new** feedback. Use the current thread's paginated `list_thread_pull_requests` to check `watching` for this URL, never as the live PR snapshot. If watch status cannot be verified, report the uncertainty and hand back.
 
-Fetch the review list again as well. A new review with state `CHANGES_REQUESTED` and a non-empty body counts as new feedback even if it has no inline comments.
+- **Already watching** (including after a push or on a duplicate wake): keep the existing watch, checkpoint and **end the turn**. Do not re-register or change its settings.
+- **First wait**: record the head, outstanding event and ledger. Call `watch_pull_request({url, until: "checks"})` once and **end the turn**. `until` controls how long the thread shows as working. The watch persists across wakes. Record `watching`, `wasWatching` and any `next` guidance in the turn summary. Only claim ownership when `watching` is true and `wasWatching` was false.
+- **Missing or failed watch**: if registration fails, returns `watching: false`, or the watch disappeared on wake, finish with the returned state or error and the manual fallback. Never call `watch_pull_request` on a wake.
 
-Log one line: "Recheck at HH:MM UTC: X new actionable comments. Quiet for M minutes."
+The last read and registration are separate. If the returned `state` or `checksState` contradicts the snapshot, report the race and any active watch in the turn summary. Do not promise another wake for an event that already happened. Give the manual rerun command and end the turn without another tool call.
 
-### 7c. Decide
+On wake, resume at Step 1. A stale or duplicate event can coincide with real new work. If nothing changed and the same event is pending, leave the watch alone and end the turn without posting. Never sleep, poll, schedule follow-ups or run a wait loop.
 
-- **New actionable feedback**: run Steps 3 through 6 on only the new items. Then return to 7a.
-- **Nothing new, and now minus `quiet_since` is under 15 minutes**: return to 7a.
-- **Nothing new, and now minus `quiet_since` is 15 minutes or more**: the loop is done. Go to the final summary.
+### 7c. Exit and cleanup
 
-With a 5-minute wait, the earliest normal exit is three consecutive quiet rechecks after the last reply batch.
+Stop on merge or closure, a reviewer asking the skill or author to stop auto-replying, a rebase conflict, tests still failing after one repair attempt, ten completed passes, or an unsafe checkout or write. Repeated feedback follows Step 3.
 
-### Exit conditions
-
-The loop ends early, with a message explaining why, when any of these happen:
-
-- The PR is merged or closed
-- A push fails with rebase conflicts
-- The test suite cannot be made green after one repair attempt
-- A reviewer asks the skill, or the author, to stop auto-replying
-- Ten passes have completed. Review bots that re-review on every push can generate feedback indefinitely, and ten rounds is a reasonable ceiling for one unattended session
-
-A reviewer repeating a point is not an exit condition. The re-raise rules in Step 3 handle it inside the loop.
-
-On early exit, still print the final summary and say exactly what needs a human decision.
+**Finish** on every handback, including early exits. Mark the run finished so queued wakes cannot restart it. If this run started a watch, call `unwatch_pull_request({url})` before handback and verify `watching: false`. Leave pre-existing watches and PR links intact. Report any cleanup failure, remaining blockers and what needs a human decision.
 
 ### Final summary
 
-When the loop ends, print a run-level summary covering every pass:
+When the run ends, print a run-level summary covering every pass:
 
 - Number of passes, commits pushed (with SHAs), total comments handled by category
-- **Decisions made during the loop**: one row per entry in `decisions`, so the user can review every judgment call without reading the threads
+- **Decisions made during the run**: one row per entry in `decisions`, so the user can review every judgment call without reading the threads
 
   | # | Point | Reviewer | Decision | Basis | Raised | Thread |
   |---|-------|----------|----------|-------|--------|--------|
@@ -399,4 +353,4 @@ When the loop ends, print a run-level summary covering every pass:
   "Basis" names what the decision rests on: the evidence (test, code comment, manual check, with commit), the tie-break rule, or the file or convention cited. Flag any row where the basis is reasoning alone with no test, comment, or check behind it.
 - Suggested issue titles for New Issue items if `--create-issues` was not used
 - Any threads left unresolved and why
-- The exit reason
+- PR URL, latest head SHA, checks and review status, exit reason and watch status
