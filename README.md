@@ -6,7 +6,7 @@ A collection of open-source [Claude Code](https://claude.ai/code) skills for sof
 
 ### address-pr-feedback
 
-Runs an unattended review loop on a pull request. Once started it needs no confirmation: it decides how to categorize each comment, fixes what should be fixed, replies to every thread, and keeps watching the PR until reviewers go quiet. The skill:
+Handles existing pull request feedback without confirmation prompts. In T3 Code it can resume on new PR events while checks or reviews are pending.
 
 - **Finds the PR automatically** from the current branch, or accepts a PR number/URL as an argument
 - **Fetches all feedback**: inline code review comments, conversation-level comments, and review summaries
@@ -15,9 +15,9 @@ Runs an unattended review loop on a pull request. Once started it needs no confi
 - **Fixes using TDD** with parallel SDET subagents: for each Will Fix item, writes a failing test first, implements the fix, then verifies the full test suite passes
 - **Commits and pushes** with a descriptive message referencing the PR number and pass count
 - **Replies to every thread and resolves it**, citing the commit for fixes and a concrete reason for anything declined or deferred
-- **Waits 5 minutes, rechecks, and repeats** on only the feedback that arrived since the last pass
-- **Settles repeated points with evidence**: when a reviewer raises a declined point again, even as a new comment, it proves its position with a passing test, a code comment, or a posted manual check, and flips to a fix if the evidence goes the reviewer's way. Repeats never stop the loop
-- **Stops after 15 quiet minutes**, or earlier if the PR closes, a push conflicts, tests cannot be repaired, or ten passes complete
+- **Uses one persistent T3 watch** when waiting. On wake it checks the live head, feedback, checks and reviews against the same ledger before acting
+- **Settles repeated points with evidence**: when a reviewer raises a declined point again, even as a new comment, it proves its position with a passing test, a code comment, or a posted manual check, and flips to a fix if the evidence goes the reviewer's way. Repeats never stop the run
+- **Hands back** when work is complete or blocked, on closure, a stop request, rebase conflict, unrepaired tests or ten passes. It cleans up its watch and never merges
 - **Ends with a decisions table**: every declined, deferred, proved, or reversed point, with what each decision rests on
 
 #### Install
@@ -28,7 +28,7 @@ npx skills add queso/ai-team-skills@address-pr-feedback -g -y
 
 #### Usage
 
-In Claude Code, run:
+Example invocations in T3 Code or Claude Code
 
 ```
 /address-pr-feedback
@@ -38,7 +38,9 @@ In Claude Code, run:
 /address-pr-feedback 42 --create-issues
 ```
 
-`--once` runs a single pass without the recheck loop. `--create-issues` opens a GitHub issue for each New Issue item so replies can link it; by default the skill only lists suggested issue titles in its final summary.
+`--once` handles the current feedback and stops without watching. When T3 only provides linking and watching, the skill uses the GitHub CLI for missing reads and writes. Without T3 watch tools, the skill runs once and reports what remains. Outside T3, use an authenticated GitHub CLI and rerun `/address-pr-feedback 42 --once` when feedback arrives.
+
+`--create-issues` opens a GitHub issue for each New Issue item so replies can link it. By default the skill lists suggested issue titles in its final summary.
 
 ### code-review
 

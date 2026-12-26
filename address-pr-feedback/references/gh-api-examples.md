@@ -1,6 +1,18 @@
 # GitHub API Reference for PR Feedback
 
-Quick reference for the `gh` CLI commands and API response shapes used by this skill.
+Use these commands for missing operations when permitted. In a hybrid T3 session with link and watch tools only, `gh` provides the live snapshot and posts replies. T3 still links the PR and handles all waiting. On wake, repeat the snapshot for the same PR and reconcile with the ledger. Outside T3, run one pass.
+
+Examples use the authenticated GitHub host. Substitute the target repository and number throughout, including for forks.
+
+## Identifying the PR and current head
+
+```bash
+# Omit the argument for current branch discovery. A full URL also works.
+gh pr view {number} --json url,number,state,headRefName,headRefOid,author,reviewDecision,reviewRequests,mergeable,statusCheckRollup
+gh pr checks {number} --repo {owner}/{repo} --required
+```
+
+Use the full URL for explicit targets and wakes. The PR URL identifies the base repository. `headRefOid` identifies the commit. A missing checks result may reflect permissions or a read error. Report unknowns separately from confirmed absence of required checks.
 
 ## Fetching Inline Review Comments
 
@@ -84,39 +96,25 @@ Note: PR conversation comments use the **issues** endpoint, not the pulls endpoi
 Reviews with an overall verdict (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`).
 
 ```bash
-gh pr view {number} --json body,reviews,author
+gh api repos/{owner}/{repo}/pulls/{number}/reviews --paginate
 ```
 
-Response shape:
+Example submitted review with feedback only in the body
 
 ```json
-{
-  "body": "This PR adds null-safe parsing...",
-  "author": {
-    "login": "pr-author"
-  },
-  "reviews": [
-    {
-      "author": {
-        "login": "reviewer1"
-      },
-      "body": "A few things to address before merging.",
-      "state": "CHANGES_REQUESTED",
-      "submittedAt": "2025-01-15T10:00:00Z"
-    },
-    {
-      "author": {
-        "login": "reviewer2"
-      },
-      "body": "",
-      "state": "APPROVED",
-      "submittedAt": "2025-01-16T09:00:00Z"
-    }
-  ]
-}
+[
+  {
+    "id": 3456789,
+    "user": { "login": "reviewer1" },
+    "body": "Please handle empty input before parsing.",
+    "state": "CHANGES_REQUESTED",
+    "submitted_at": "2025-01-15T12:00:00Z",
+    "commit_id": "abc1234"
+  }
+]
 ```
 
-Focus on reviews with `state: "CHANGES_REQUESTED"` — these contain actionable feedback in the `body` field. `APPROVED` reviews with empty bodies can be skipped.
+Compare submitted review IDs and existing replies with the ledger. An empty approval can inform status without adding a feedback item.
 
 ## Detecting the Operator Login
 
@@ -129,32 +127,25 @@ gh api user --jq .login
 
 Exclude this login alongside the PR author when filtering feedback, so the skill never treats its own replies as new review comments.
 
-## Fetching Only Comments Since a Timestamp
+## Reconciling a wake or manual rerun
 
-Both comment endpoints accept a `since` parameter (ISO 8601 UTC). Use it on recheck passes to keep the fetch small:
-
-```bash
-gh api "repos/{owner}/{repo}/pulls/{number}/comments?since=2025-01-15T10:30:00Z" --paginate
-gh api "repos/{owner}/{repo}/issues/{number}/comments?since=2025-01-15T10:30:00Z" --paginate
-```
-
-`since` filters on `updated_at`, not `created_at`, so an edited old comment can reappear. Always drop IDs already in the ledger after fetching.
-
-Reviews have no `since` parameter. Fetch the full list with `gh pr view {number} --json reviews` and compare `submittedAt` against the last fetch time.
+Read all pages and compare stable IDs with prior replies and decisions. For example, a new reviewer reply to a thread this run resolved can require evidence even when the root comment is unchanged.
 
 ## Listing Review Threads With Resolution State
 
 The REST comments endpoint does not expose whether a thread is resolved. Use GraphQL to list threads with their state and the IDs of their comments:
 
 ```bash
-gh api graphql -f query='
-  query {
+gh api graphql --paginate -f query='
+  query($endCursor: String) {
     repository(owner: "{owner}", name: "{repo}") {
       pullRequest(number: {number}) {
-        reviewThreads(first: 100) {
+        reviewThreads(first: 100, after: $endCursor) {
+          pageInfo { hasNextPage endCursor }
           nodes {
             id
             isResolved
+            isOutdated
             comments(first: 1) {
               nodes { databaseId }
             }
@@ -166,21 +157,7 @@ gh api graphql -f query='
 '
 ```
 
-Match `comments.nodes[0].databaseId` to the `id` of a root inline comment from the REST endpoint. Skip threads where `isResolved` is true. The `id` on each thread node is the value `resolveReviewThread` needs, which saves the per-comment lookup below when resolving many threads at once.
-
-## Detecting the PR Owner and Repo
-
-```bash
-gh repo view --json owner,name --jq '.owner.login + "/" + .name'
-# Output: "owner/repo"
-```
-
-## Detecting PR State
-
-```bash
-gh pr view {number} --json state --jq '.state'
-# Output: "OPEN", "CLOSED", or "MERGED"
-```
+Match `comments.nodes[0].databaseId` to the root REST comment's `id`, then attach its replies via `in_reply_to_id`. The thread node's `id` is the GraphQL resolution target. Apply Step 2d's exception for reviewer replies in threads resolved by this run.
 
 ## Replying to Inline Review Comments
 
@@ -206,43 +183,7 @@ This appears as a new comment in the conversation tab. There is no threading for
 
 ## Resolving Review Threads
 
-Thread resolution uses the GraphQL API. You need the thread's node ID.
-
-### Step 1: Get the thread ID from a comment
-
-Each inline review comment has a `node_id` field. Use it to look up the parent thread:
-
-```bash
-gh api graphql -f query='
-  query {
-    node(id: "PRR_kwDOABC123") {
-      ... on PullRequestReviewComment {
-        pullRequestReviewThread {
-          id
-          isResolved
-        }
-      }
-    }
-  }
-'
-```
-
-Response:
-
-```json
-{
-  "data": {
-    "node": {
-      "pullRequestReviewThread": {
-        "id": "PRRT_kwDOABC456",
-        "isResolved": false
-      }
-    }
-  }
-}
-```
-
-### Step 2: Resolve the thread
+Use the thread ID from the paginated thread list above. Recheck for intervening replies and confirm the thread is still open before resolution.
 
 ```bash
 gh api graphql -f query='
@@ -295,7 +236,7 @@ This resolves all threads in a single API call.
 ## Creating Issues
 
 ```bash
-gh issue create \
+gh issue create --repo {owner}/{repo} \
   --title "Refactor: Extract factory for widget creation" \
   --body "From PR #42 review by @reviewer2:
 
@@ -308,15 +249,15 @@ The command returns the issue URL on success.
 
 ## Pagination
 
-All `gh api` calls should use `--paginate` to handle PRs with many comments. Without it, only the first page (typically 30 items) is returned.
+`--paginate` applies to collection reads. Replies and mutations are individual writes.
 
 ## Filtering with jq
 
-Extract only unresolved comments from a specific user:
+List inline comments by a specific reviewer before matching thread state:
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
-  --jq '[.[] | select(.user.type != "Bot")]'
+  --jq '[.[] | select(.user.login == "reviewer1")]'
 ```
 
 Get just the comment bodies and authors:
