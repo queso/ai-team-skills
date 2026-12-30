@@ -21,6 +21,7 @@ Choose reads, writes and waiting independently from the tools available in this 
 |---|---|---|
 | Live PR and feedback | `pull_request_read` | `gh pr view` and paginated `gh api` |
 | Review decision | `pull_request_list` | `gh pr view` |
+| Requested reviewers | None | `gh pr view --json reviewRequests` |
 | Replies and resolution | `pull_request_respond` | `gh api` |
 | Watch lifecycle | `list_thread_pull_requests`, `watch_pull_request`, `unwatch_pull_request` | Single pass |
 
@@ -28,9 +29,9 @@ Choose reads, writes and waiting independently from the tools available in this 
 
 On a fresh invocation, prefer the supplied URL (keep its host and repository), then a number in this repo, then the current branch's PR. Ask for a number or URL only if necessary. Use `pull_request_read` with `repository` and `number` (omit both for branch discovery) or the selected fallback. Verify the returned identity. When available, call `link_pull_request({url})` on takeover and immediately after each push.
 
-On a **wake**, restore the Step 2e ledger from this thread first. Match the event to the active run's exact PR URL. Ignore unrelated events and late wakes for a finished run. Never start another run from a wake. For a matching wake, even one about an old SHA, refresh the live PR and Step 2. Check this thread's watch status before writing. If monitoring was stopped, hand back. If context is missing, reconstruct from this thread and the PR or hand back with the uncertainty. Never replay from an empty ledger.
+On a **wake**, restore the Step 2e ledger from this thread first. Match the event to the active run's exact PR URL. Ignore unrelated events. Ignore late wakes for a finished run too, unless a watch this run did not start is still on: then tell the user what arrived and do nothing else. Never start another run from a wake. For a matching wake, even one about an old SHA, refresh the live PR and Step 2. Check this thread's watch status before writing. If the watch is gone, hand back, unless the wake message says T3 itself stopped it (Step 7b). If context is missing, reconstruct from this thread and the PR or hand back with the uncertainty. Never replay from an empty ledger.
 
-Record the URL, repository, number, head branch and `headSha`, author and operator (posting account). Use the authenticated identity for the actual posting tool. GitHub CLI's `gh api user --jq .login` applies only to its own account. Check for closure and Step 7 exits before acting.
+Record the URL, repository, number, head branch and `headSha`, author and operator (posting account). Use the authenticated identity for the actual posting tool. GitHub CLI's `gh api user --jq .login` applies only to its own account. If T3 does not show its posting account, take the author of your first T3 reply on readback. Check for closure and Step 7 exits before acting.
 
 Before editing, check out the correct head branch from a clean working tree and verify the live SHA. Fetch and fast-forward safely if behind. Stop on unrelated changes, divergence or an unverifiable target. On **any new head**, discard stale checks, review conclusions and planned actions, retain the ledger and reassess outstanding points against the new code. Never assume a push alone causes a wake.
 
@@ -46,7 +47,7 @@ Collect inline threads (ID, resolution, outdated flag, file and line), conversat
 
 ### 2c. Reconcile checks and reviews
 
-Read `checkRuns` for this head, including `required`, `status` and `placeholder`, and check `checks.incomplete`. Distinguish pending required checks from optional checks, failures and missing data. For the current repo, match the exact URL in paginated `pull_request_list` for `reviewDecision` when needed. Compare it with submitted reviews, outstanding requests, active review bots and unresolved threads. Preserve the project's review requirements. A prior approval, passing checks or an empty conversation alone cannot establish that a new head has been reviewed.
+Read `checkRuns` for this head, including `required`, `status` and `placeholder`, and check `checks.incomplete`. Distinguish pending required checks from optional checks, failures and missing data. For the current repo, match the exact URL in paginated `pull_request_list` for `reviewDecision` when needed. Compare it with submitted reviews, requested reviewers, active review bots and unresolved threads. T3 does not return requested reviewers. If `gh` cannot read them either, report them as unknown and do not wait for them. Preserve the project's review requirements. A prior approval, passing checks or an empty conversation alone cannot establish that a new head has been reviewed.
 
 ### 2d. Filter out noise
 
@@ -54,8 +55,8 @@ Honor a request to stop auto-replying before filtering. Skip comments that are:
 
 - **From the PR author or the operator**: self-comments and this skill's own replies
 - **CI/infrastructure bots**: `dependabot`, `codecov`, `netlify`, `vercel`, and similar bots that do not review code. **Keep** comments from code review bots like `coderabbitai`, `github-actions`, `pr-agent`, `codeclimate`, `sonarcloud`. Those are categorized like any other reviewer
-- **Non-substantive**: fewer than 10 characters after stripping whitespace and emoji
-- **Already resolved**: inline threads whose `isResolved` is true, except threads this skill resolved earlier in the run. A reviewer reply inside one of those is new feedback even though the thread still reads as resolved
+- **Non-substantive**: fewer than 10 characters after stripping whitespace and emoji, or only a confirmation or thanks
+- **Already resolved**: inline threads whose `isResolved` is true, unless someone other than the PR author or operator commented after the operator's last reply in it. Decide this from the thread on every run, not from the ledger. Skip a resolved thread the operator never replied in. An edit the ledger shows as new (Step 2e) is never skipped here
 
 Group reply chains together. If a comment has `in_reply_to_id`, attach it to the parent thread rather than treating it as separate feedback.
 
@@ -64,11 +65,13 @@ Group reply chains together. If a comment has `in_reply_to_id`, attach it to the
 Keep one compact ledger in the conversation across turns. Checkpoint it before yielding and after each write. Keep it out of the PR and source tree.
 
 - PR URL, head SHA, flags, active/finished status, watch ownership, pending checks/reviews and any unfinished work
-- `seen_ids` keyed by source and ID, including ignored items and own replies. Track pending versus handled items, thread IDs resolved by this run, reply links, issue URLs and commit SHAs
+- `seen_ids` keyed by source and ID, including ignored items and own replies. Track pending versus handled items, a one-line summary of each comment's text, resolved thread IDs, reply links, issue URLs and commit SHAs. An edit that changes what a comment asks for makes it new feedback
 - `passes` completed, next item number and category totals
 - `decisions`: one entry per point the skill declined (Won't Fix), deferred (New Issue), proved, or changed its mind on. Each entry holds the item number, reviewer, `path:line` (or "conversation"), a one-line statement of the reviewer's claim in your own words, the category, the reason, any evidence (test name and commit, code comment location and commit, or manual check), the thread URL, and how many times the point has been raised
 
-Process every existing actionable item before watching. Compare each full snapshot with the previous ledger, including replies in threads this run resolved. Resume unfinished steps only. Check the live thread, prior operator replies, issues and commits before repeating any side effect, including on manual reruns. If a write may have succeeded and cannot be verified, stop and report it. A duplicate delivery, own reply or status change never counts as a raise or a pass.
+Process every existing actionable item before watching. Compare each full snapshot with the previous ledger, including replies in resolved threads. Resume unfinished steps only. Check the live thread, prior operator replies, issues and commits before repeating any side effect, including on manual reruns. If a write may have succeeded and cannot be verified, stop and report it. A duplicate delivery, own reply or status change never counts as a raise or a pass.
+
+**Fresh run on a PR the operator already answered.** Rebuild the ledger from those replies before categorizing. Mark each answered point as handled. For each point a reply declined, deferred or proved, add a `decisions` entry with its reason, evidence and thread URL. Set its raise count to the number of reviewer comments making that point that the operator has answered. A later reviewer comment on it is the next raise.
 
 On later passes, match each new comment against `decisions` before categorizing it. Match on substance: the same file or symbol and the same claim, whatever the wording, comment ID, or thread. Review bots such as Nitpick and CodeRabbit re-review after every push and often post a declined point again as a brand-new comment. A match is a re-raise and goes through the re-raise rules in Step 3, not fresh categorization. Increment the entry's raise count.
 
@@ -277,7 +280,7 @@ Do not thank the reviewer in every reply, and do not apologize. Do not restate t
 
 ### 6c. Post replies
 
-Use the reply tool selected in Step 1. With `pull_request_respond`, supply `repository`, `number`, `body` and the inline `reviewThreadId`. Its response exposes `replied`, with no guaranteed comment ID. With `gh api`, target the root review comment ID for inline replies. For conversation comments and review summaries post a PR comment without a thread ID and quote enough to identify the point. Record success immediately. Match the posted reply on readback and add its ID to `seen_ids`.
+Use the reply tool selected in Step 1. If replies go through `gh`, also read inline comments through `gh`, because the reply endpoint needs the numeric ID. With `pull_request_respond`, supply `repository`, `number`, `body` and the inline `reviewThreadId`. Its response exposes `replied`, with no guaranteed comment ID. With `gh api`, target the root review comment ID for inline replies. For conversation comments and review summaries post a PR comment without a thread ID and quote enough to identify the point. Record success immediately. Match the posted reply on readback and add its ID to `seen_ids`.
 
 ### 6d. Resolve threads
 
@@ -307,27 +310,28 @@ Before registering a watch or handing back normally, make one final Step 2 read 
 |---|---|---|
 | Exit | An exit condition below applies | Finish |
 | Single pass complete | `--once` or no watch support after handling the initial snapshot, even if empty | Finish |
-| Feedback | Safe, actionable items or unfinished replies, including arrivals during a pass | Process |
-| Blocked | Conflict, failed required check, unresolved blocker needing a human, or insufficient data to act safely | Finish |
-| Checks pending | Required checks are running or expected on this head | Wait |
-| Review pending | A requested or required review, active review bot or expected re-review after a push is outstanding | Wait |
+| Feedback | Safe, actionable items or unfinished replies, including arrivals during a pass, or a failed check this run must repair (see below) | Process |
+| Blocked | Merge conflict, a check waiting for a person to approve it, a question about the change only a person can answer, or insufficient data to act safely | Finish |
+| Checks pending | Required checks are running or expected on this head. If none is required, any check is running or expected | Wait |
+| Review pending | Any of: `REVIEW_REQUIRED`, `CHANGES_REQUESTED` with every point answered, a requested reviewer who has not reviewed, a review bot still running or due to review this head | Wait |
 | Otherwise | No actionable work or concrete pending event | Finish |
 
-**Process** means run Steps 3–6 only for outstanding items. If a check fails, inspect `ci_logs` where available and report the impact. Never turn a status event into a new task, automatic rerun or repeated PR comment. Report open threads and changes requested even when no further action is possible. Handback implies no readiness or merge decision.
+**Process** means run Steps 3–6 only for outstanding items. Report open threads and changes requested even when no further action is possible. Handback implies no readiness or merge decision.
 
-**No required checks** means there is no required-pass event to wait for. A confirmed empty set differs from unknown requirements or incomplete checks. Optional check success, a bare push and thread resolution alone are not promised wakes. Report any uncertainty.
+**Missing approval** on its own is Review pending, never Blocked. The same goes for `CHANGES_REQUESTED`, whether it comes from `reviewDecision` or from a reviewer's latest review. The wait has no time limit. Name the review you are waiting for in the turn summary.
 
-After a push, allow for required checks and expected reviews that have yet to start. Base expectations on project policy, review requests or evidence of a reviewer running on each push. A push or old verdict alone is insufficient. With no required CI, for example, wait for an active CodeRabbit review that posts a review or comment. Once it lands, handle its feedback and finish if nothing else is pending.
+**Failed checks.** This is the only rule for them. Read `ci_logs`, or `gh run view --log-failed`. If the log points to a change this run pushed, repair it once through Steps 4 and 5 and count that as a pass. Otherwise, or if the repair did not work, report the failure and its cause, then apply the remaining rows: wait if something else is pending, finish if not. Never rerun a check or comment on the PR about it.
+
+**Expected** means the check or review has not started, but project policy, a review request or an earlier head of this PR shows that it will. A push alone is not evidence. If T3 reports that no checks arrived, stop expecting them.
 
 ### 7b. Wait for a T3 event
 
-Only **Wait** for a concrete event. T3 wakes on failed checks, passed required checks, new comments or reviews, conflicts and normally merge or close. It only delivers **new** feedback. Use the current thread's paginated `list_thread_pull_requests` to check `watching` for this URL, never as the live PR snapshot. If watch status cannot be verified, report the uncertainty and hand back.
+Only **Wait** for a concrete event. T3 wakes on failed checks, passed required checks (all checks when none is required), new or edited comments, new reviews, conflicts and normally merge or close. It only delivers what arrives **after** registration. Use the current thread's paginated `list_thread_pull_requests` to check `watching` for this URL, never as the live PR snapshot. If watch status cannot be verified, report the uncertainty and hand back.
 
 - **Already watching** (including after a push or on a duplicate wake): keep the existing watch, checkpoint and **end the turn**. Do not re-register or change its settings.
-- **First wait**: record the head, outstanding event and ledger. Call `watch_pull_request({url, until: "checks"})` once and **end the turn**. `until` controls how long the thread shows as working. The watch persists across wakes. Record `watching`, `wasWatching` and any `next` guidance in the turn summary. Only claim ownership when `watching` is true and `wasWatching` was false.
-- **Missing or failed watch**: if registration fails, returns `watching: false`, or the watch disappeared on wake, finish with the returned state or error and the manual fallback. Never call `watch_pull_request` on a wake.
-
-The last read and registration are separate. If the returned `state` or `checksState` contradicts the snapshot, report the race and any active watch in the turn summary. Do not promise another wake for an event that already happened. Give the manual rerun command and end the turn without another tool call.
+- **First wait**: record the head, outstanding event and ledger. Call `watch_pull_request({url, until: "checks"})` once. Then do one more Step 2 read, even if the tool's own text says to end the turn, because anything that landed before registration never wakes you. Apply the Step 7a table to it: Process new items, **end the turn** on Wait, or Finish and unwatch. `until` controls how long the thread shows as working. The watch persists across wakes. Record `watching`, `wasWatching` and any `next` guidance in the turn summary. Only claim ownership when `watching` is true and `wasWatching` was false.
+- **Missing or failed watch**: if registration fails, returns `watching: false`, or the watch disappeared on wake, finish with the returned state or error and the manual fallback.
+- **T3 stopped the watch** (the wake message says so, for example after ten comment-only updates in a row): handle the feedback in that wake first. If the PR is open and the table still says Wait, register again as a first wait. This is the only case for calling `watch_pull_request` on a wake.
 
 On wake, resume at Step 1. A stale or duplicate event can coincide with real new work. If nothing changed and the same event is pending, leave the watch alone and end the turn without posting. Never sleep, poll, schedule follow-ups or run a wait loop.
 
@@ -335,7 +339,7 @@ On wake, resume at Step 1. A stale or duplicate event can coincide with real new
 
 Stop on merge or closure, a reviewer asking the skill or author to stop auto-replying, a rebase conflict, tests still failing after one repair attempt, ten completed passes, or an unsafe checkout or write. Repeated feedback follows Step 3.
 
-**Finish** on every handback, including early exits. Mark the run finished so queued wakes cannot restart it. If this run started a watch, call `unwatch_pull_request({url})` before handback and verify `watching: false`. Leave pre-existing watches and PR links intact. Report any cleanup failure, remaining blockers and what needs a human decision.
+**Finish** on every handback, including early exits. Mark the run finished so queued wakes cannot restart it. If this run started a watch, call `unwatch_pull_request({url})` before handback and verify `watching: false`. Leave pre-existing watches and PR links intact. If such a watch is still on, say so in the summary. Report any cleanup failure, remaining blockers and what needs a human decision.
 
 ### Final summary
 

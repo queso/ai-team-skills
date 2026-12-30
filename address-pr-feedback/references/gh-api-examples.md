@@ -14,6 +14,13 @@ gh pr checks {number} --repo {owner}/{repo} --required
 
 Use the full URL for explicit targets and wakes. The PR URL identifies the base repository. `headRefOid` identifies the commit. A missing checks result may reflect permissions or a read error. Report unknowns separately from confirmed absence of required checks.
 
+`gh pr checks --required` exits 1 with "no required checks reported" when it finds none. That is not a failed check. Run it again without `--required` to see every check. To confirm that the base branch requires none, read both sources. The second returns 404 when the branch has no protection, and also when the account may not read it:
+
+```bash
+gh api repos/{owner}/{repo}/rules/branches/{base}
+gh api repos/{owner}/{repo}/branches/{base}/protection/required_status_checks
+```
+
 ## Fetching Inline Review Comments
 
 Inline comments are attached to specific lines in the diff.
@@ -129,7 +136,7 @@ Exclude this login alongside the PR author when filtering feedback, so the skill
 
 ## Reconciling a wake or manual rerun
 
-Read all pages and compare stable IDs with prior replies and decisions. For example, a new reviewer reply to a thread this run resolved can require evidence even when the root comment is unchanged.
+Read all pages and compare stable IDs with prior replies and decisions. For example, a new reviewer reply in a resolved thread can require evidence even when the root comment is unchanged. On a manual rerun, rebuild earlier decisions from the operator's replies (Step 2e).
 
 ## Listing Review Threads With Resolution State
 
@@ -157,7 +164,7 @@ gh api graphql --paginate -f query='
 '
 ```
 
-Match `comments.nodes[0].databaseId` to the root REST comment's `id`, then attach its replies via `in_reply_to_id`. The thread node's `id` is the GraphQL resolution target. Apply Step 2d's exception for reviewer replies in threads resolved by this run.
+Match `comments.nodes[0].databaseId` to the root REST comment's `id`, then attach its replies via `in_reply_to_id`. The thread node's `id` is the GraphQL resolution target. Compare `user.login` and `created_at` in that chain to apply Step 2d's rule for resolved threads.
 
 ## Replying to Inline Review Comments
 
